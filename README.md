@@ -2,7 +2,7 @@
 
 A library management system: React frontend, Node.js + Express backend, PostgreSQL database.
 
-**Current state: Phase 4 built (Phases 1 to 3 complete)** (Phase 1: setup, schema, migrations, seed data. Phase 2: authentication
+**Current state: Phase 4 built (Phase 1 to Phase 3 Completed)** (Phase 1: setup, schema, migrations, seed data. Phase 2: authentication
 and user accounts). The dashboard, catalogue and borrowing workflows are built in later phases.
 
 ## Prerequisites
