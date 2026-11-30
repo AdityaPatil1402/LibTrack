@@ -20,8 +20,8 @@ const CONFIG = [
   ['due_reminder_days_before', [3, 1], 'Calendar days before the due date on which reminders are sent.'],
   [
     'library_timezone',
-    null,
-    'UNSET. The library timezone must be confirmed by the owner before calendar-based due dates are implemented.',
+    'Asia/Kolkata',
+    'Library timezone (IANA name). All due-date, fine and reminder calendar logic uses it.',
   ],
 ];
 

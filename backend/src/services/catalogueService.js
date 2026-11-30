@@ -168,7 +168,7 @@ export async function getBookDetails(bookId) {
 
 // How many titles go into each recommendation section (they add up to 20 and never overlap).
 const SECTION_QUOTAS = [
-  { key: 'featured', label: 'Featured', size: 6 },
+  { key: 'featured', label: 'Recommended', size: 6 },
   { key: 'popular', label: 'Popular right now', size: 5 },
   { key: 'recent', label: 'Recently added', size: 5 },
 ];

@@ -11,7 +11,7 @@ export async function getCirculationConfig() {
 
   const timezone = config.library_timezone;
   if (typeof timezone !== 'string' || timezone === '') {
-    throw new HttpError(503, 'The library timezone is not configured yet. Run "npm run migrate" and try again.', {
+    throw new HttpError(503, 'The library timezone is not configured yet. Run "npm run seed" and try again.', {
       code: 'TIMEZONE_NOT_CONFIGURED',
     });
   }

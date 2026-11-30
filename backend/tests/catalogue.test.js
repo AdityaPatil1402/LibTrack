@@ -159,7 +159,7 @@ describe('recommendations', () => {
 
     const eligible = new Set(rows.map((r) => r.id));
     assert.ok(ids.every((id) => eligible.has(id)));
-    assert.ok(res.json.sections.some((s) => s.key === 'featured'));
+    assert.ok(res.json.sections.some((s) => s.key === 'featured' && s.label === 'Recommended'));
   });
 });
 

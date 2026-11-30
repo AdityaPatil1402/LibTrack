@@ -1,14 +1,26 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../api.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { useApi } from '../hooks/useApi.js';
 import { dueLabel, formatDate, formatRupees } from '../lib/format.js';
 import BookCard, { BookGridSkeleton } from '../components/BookCard.jsx';
-import QuickViewModal from '../components/QuickViewModal.jsx';
 import BookCover from '../components/BookCover.jsx';
+import QuickViewModal from '../components/QuickViewModal.jsx';
 import { Icon } from '../components/icons.jsx';
 import { Banner } from '../components/ui.jsx';
+
+async function loadRecommendedBooks(signal) {
+  const recommendations = await api.recommendations(signal);
+  const books = recommendations.sections.flatMap((section) => section.items).slice(0, 10);
+  const booksWithDescriptions = await Promise.all(
+    books.map(async (book) => {
+      const { book: details } = await api.book(book.id, signal);
+      return { ...book, description: details.description };
+    })
+  );
+  return { books: booksWithDescriptions, sections: recommendations.sections };
+}
 
 function SummaryCard({ icon: CardIcon, label, value, note, tone }) {
   return (
@@ -84,14 +96,29 @@ function SummarySection({ summary }) {
 }
 
 function Recommendations({ onOpen }) {
-  const { data, error, loading, reload } = useApi((signal) => api.recommendations(signal), []);
+  const { data, error, loading, reload } = useApi(loadRecommendedBooks, []);
+  const [openingBookId, setOpeningBookId] = useState(null);
+  const navigate = useNavigate();
+
+  function openBook(event, bookId) {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    setOpeningBookId(bookId);
+    window.setTimeout(() => navigate(`/books/${bookId}`), 150);
+  }
 
   if (loading && !data) {
     return (
-      <section>
-        <h2 className="section-title">Recommended for you</h2>
-        <BookGridSkeleton count={8} />
-      </section>
+      <>
+        <section>
+          <h2 className="section-title">Recommended for you</h2>
+          <p className="muted">Loading recommendations…</p>
+        </section>
+        <section>
+          <h2 className="section-title">More recommendations</h2>
+          <BookGridSkeleton count={5} />
+        </section>
+      </>
     );
   }
   if (error) {
@@ -104,7 +131,7 @@ function Recommendations({ onOpen }) {
       </Banner>
     );
   }
-  if (data.sections.length === 0) {
+  if (data.books.length === 0) {
     return (
       <section className="empty-state">
         <h2>No books in the catalogue yet</h2>
@@ -113,24 +140,66 @@ function Recommendations({ onOpen }) {
     );
   }
 
-  return data.sections.map((section) => (
-    <section key={section.key}>
-      <h2 className="section-title">{section.label}</h2>
-      {section.key === 'featured' ? (
-        <div className="book-row">
-          {section.items.map((book) => (
-            <BookCard key={book.id} book={book} onOpen={onOpen} />
+  return (
+    <section>
+      <div className="recommendations-heading">
+        <h2 className="section-title">Recommended for you</h2>
+        <p className="muted small">Top 10 books · Recommendation scores will be added soon</p>
+      </div>
+      <table className="recommendation-table">
+        <thead>
+          <tr>
+            <th scope="col" className="recommendation-rank-heading" aria-label="Rank" />
+            <th scope="col">Book and description</th>
+            <th scope="col" className="recommendation-score-heading">Score</th>
+          </tr>
+        </thead>
+        <tbody>
+          {data.books.map((book, index) => (
+            <tr className={openingBookId === book.id ? 'is-opening' : undefined} key={book.id}>
+              <td className="recommendation-rank-cell">
+                <span className="recommendation-rank" aria-label={`Rank ${index + 1}`}>
+                  {String(index + 1).padStart(2, '0')}
+                </span>
+              </td>
+              <td className="recommendation-book-cell">
+                <Link
+                  className="recommendation-book-link"
+                  to={`/books/${book.id}`}
+                  onClick={(event) => openBook(event, book.id)}
+                >
+                  <span className="recommendation-book-title">
+                  <span>{book.title}</span>
+                  <span className="recommendation-book-author">: {book.author}</span>
+                  </span>
+                  <span className="recommendation-book-description">{book.description}</span>
+                </Link>
+              </td>
+              <td className="recommendation-score">
+                {typeof book.score === 'number' ? (
+                  <span className="recommendation-score-badge">{book.score}</span>
+                ) : (
+                  <span className="recommendation-score-pending" aria-label="Score not calculated">—</span>
+                )}
+              </td>
+            </tr>
           ))}
-        </div>
-      ) : (
-        <div className="book-grid">
-          {section.items.map((book) => (
-            <BookCard key={book.id} book={book} onOpen={onOpen} />
-          ))}
-        </div>
-      )}
+        </tbody>
+      </table>
+      {data.sections
+        .filter((section) => section.key !== 'featured' && section.key !== 'popular')
+        .map((section) => (
+          <section className="recommendation-more-section" key={section.key}>
+            <h2 className="section-title">{section.label}</h2>
+            <div className="book-grid">
+              {section.items.map((book) => (
+                <BookCard key={book.id} book={book} onOpen={onOpen} />
+              ))}
+            </div>
+          </section>
+        ))}
     </section>
-  ));
+  );
 }
 
 export default function DashboardPage() {
@@ -167,7 +236,6 @@ export default function DashboardPage() {
       {summary.data && <SummarySection summary={summary.data} />}
 
       <Recommendations onOpen={setQuickView} />
-
       {quickView && <QuickViewModal book={quickView} onClose={() => setQuickView(null)} />}
     </div>
   );
