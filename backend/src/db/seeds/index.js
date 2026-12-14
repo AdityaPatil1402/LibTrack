@@ -1,7 +1,10 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { pool, closePool, withTransaction } from '../pool.js';
+<<<<<<< HEAD
 import { hashPassword } from '../../services/passwordService.js';
+=======
+>>>>>>> 0d0f83b7c123d68fd51876797d558934ee37b72e
 import { BOOKS, GENRES, STATUS_CODES, COPY_NOTES } from './data/catalogue.js';
 
 const THIS_FILE = fileURLToPath(import.meta.url);
@@ -27,8 +30,12 @@ const CONFIG = [
 async function seedReferenceData(client) {
   await client.query(
     `INSERT INTO roles (name, description) VALUES
+<<<<<<< HEAD
        ('STUDENT', 'Library member who borrows books'),
        ('LIBRARIAN', 'Library staff: inventory, return inspection and circulation'),
+=======
+       ('USER', 'Library member'),
+>>>>>>> 0d0f83b7c123d68fd51876797d558934ee37b72e
        ('ADMIN', 'Library administrator')
      ON CONFLICT (name) DO NOTHING`
   );
@@ -46,6 +53,7 @@ async function seedReferenceData(client) {
   return { configInserted };
 }
 
+<<<<<<< HEAD
 // --- Demo sign-in accounts (never created when NODE_ENV=production) -------------------------------
 // Documented in the README. Passwords are for local demos only; change them for any real deployment.
 export const DEMO_ACCOUNTS = [
@@ -70,6 +78,8 @@ async function seedDemoAccounts(client) {
   return { demoAccounts: inserted };
 }
 
+=======
+>>>>>>> 0d0f83b7c123d68fd51876797d558934ee37b72e
 // --- Catalogue: genres, authors, books, physical copies ----------------------------------------
 async function seedCatalogue(client) {
   const genreIds = new Map();
@@ -156,7 +166,11 @@ async function seedDemoCirculation(client) {
   await client.query(
     `INSERT INTO users (full_name, username, email, password_hash, role_id, is_active)
      SELECT 'Seed Borrower ' || n, 'seed_borrower_' || n, 'seed_borrower_' || n || '@libtrack.invalid',
+<<<<<<< HEAD
             '!DISABLED-SEED-ACCOUNT', (SELECT id FROM roles WHERE name = 'STUDENT'), FALSE
+=======
+            '!DISABLED-SEED-ACCOUNT', (SELECT id FROM roles WHERE name = 'USER'), FALSE
+>>>>>>> 0d0f83b7c123d68fd51876797d558934ee37b72e
      FROM generate_series(1, $1::int) AS n
      ON CONFLICT ((lower(username))) DO NOTHING`,
     [SEED_BORROWER_COUNT]
@@ -212,8 +226,12 @@ export async function runSeed() {
     const reference = await seedReferenceData(client);
     const catalogue = await seedCatalogue(client);
     const circulation = await seedDemoCirculation(client);
+<<<<<<< HEAD
     const accounts = await seedDemoAccounts(client);
     return { ...reference, ...catalogue, ...circulation, ...accounts };
+=======
+    return { ...reference, ...catalogue, ...circulation };
+>>>>>>> 0d0f83b7c123d68fd51876797d558934ee37b72e
   });
 }
 
@@ -226,7 +244,10 @@ async function main() {
     console.log(`  books           : ${result.booksInserted}`);
     console.log(`  physical copies : ${result.copiesInserted}`);
     console.log(`  seeded issues   : ${result.issuesInserted}`);
+<<<<<<< HEAD
     console.log(`  demo accounts   : ${result.demoAccounts}`);
+=======
+>>>>>>> 0d0f83b7c123d68fd51876797d558934ee37b72e
 
     const { rows } = await pool.query(
       `SELECT (SELECT count(*) FROM books)::int AS books, (SELECT count(*) FROM book_copies)::int AS copies`

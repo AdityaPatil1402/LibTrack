@@ -12,8 +12,11 @@ import { createProfileRouter } from './routes/profile.js';
 import { createCatalogueRouter } from './routes/catalogue.js';
 import { createDashboardRouter } from './routes/dashboard.js';
 import { createIssuesRouter } from './routes/issues.js';
+<<<<<<< HEAD
 import { createStaffRouter } from './routes/staff.js';
 import { createAdminRouter } from './routes/admin.js';
+=======
+>>>>>>> 0d0f83b7c123d68fd51876797d558934ee37b72e
 
 /** `options.rateLimits` lets tests raise or lower limits; normal startup uses the defaults. */
 export function createApp(options = {}) {
@@ -62,8 +65,11 @@ export function createApp(options = {}) {
   app.use('/api/catalogue', createCatalogueRouter());
   app.use('/api/dashboard', createDashboardRouter());
   app.use('/api/issues', createIssuesRouter());
+<<<<<<< HEAD
   app.use('/api/staff', createStaffRouter());
   app.use('/api/admin', createAdminRouter());
+=======
+>>>>>>> 0d0f83b7c123d68fd51876797d558934ee37b72e
 
   app.use('/api', notFound);
   app.use(errorHandler);

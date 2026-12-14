@@ -100,6 +100,7 @@ export const api = {
   returnBook: (issueId) => request('POST', `/api/issues/${encodeURIComponent(issueId)}/return`),
   renewBook: (issueId) => request('POST', `/api/issues/${encodeURIComponent(issueId)}/renew`),
   book: (id, signal) => request('GET', `/api/catalogue/books/${encodeURIComponent(id)}`, undefined, signal),
+<<<<<<< HEAD
 
   // Staff (LIBRARIAN and ADMIN): dashboards, inventory, inspections, circulation. The server enforces roles.
   librarianDashboard: (signal) => request('GET', '/api/staff/librarian/dashboard', undefined, signal),
@@ -151,6 +152,10 @@ function qs(params = {}) {
   return text ? `?${text}` : '';
 }
 
+=======
+};
+
+>>>>>>> 0d0f83b7c123d68fd51876797d558934ee37b72e
 /** Splits an ApiError into messages for individual fields and one general message. */
 export function describeError(err) {
   const fieldErrors = { ...(err.fieldErrors || {}) };

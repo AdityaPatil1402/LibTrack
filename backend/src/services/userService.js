@@ -71,7 +71,11 @@ export async function createUser({ fullName, username, email, phone, passwordHas
   try {
     const { rows } = await query(
       `INSERT INTO users (full_name, username, email, phone, password_hash, role_id)
+<<<<<<< HEAD
        VALUES ($1, $2, $3, $4, $5, (SELECT id FROM roles WHERE name = 'STUDENT'))
+=======
+       VALUES ($1, $2, $3, $4, $5, (SELECT id FROM roles WHERE name = 'USER'))
+>>>>>>> 0d0f83b7c123d68fd51876797d558934ee37b72e
        RETURNING id`,
       [fullName, username, email, phone, passwordHash]
     );

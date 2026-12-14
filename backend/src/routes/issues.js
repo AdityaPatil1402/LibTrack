@@ -1,7 +1,11 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { parseOrThrow } from '../utils/validation.js';
+<<<<<<< HEAD
 import { authenticate, requirePermission } from '../middleware/auth.js';
+=======
+import { authenticate } from '../middleware/auth.js';
+>>>>>>> 0d0f83b7c123d68fd51876797d558934ee37b72e
 import { getIssueEligibility, getMyBooks, issueBook } from '../services/issueService.js';
 import { renewIssue, returnBook } from '../services/returnRenewalService.js';
 
@@ -15,7 +19,11 @@ const issueIdParam = z.object({
 /** Issuing, returning, renewing and "My Books". The member is always taken from the session, never from the request. */
 export function createIssuesRouter() {
   const router = Router();
+<<<<<<< HEAD
   router.use(authenticate, requirePermission('borrowing:self'));
+=======
+  router.use(authenticate);
+>>>>>>> 0d0f83b7c123d68fd51876797d558934ee37b72e
 
   router.get('/mine', async (req, res) => {
     res.json(await getMyBooks(req.user.id));

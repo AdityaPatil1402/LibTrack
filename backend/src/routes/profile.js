@@ -7,7 +7,10 @@ import { hashPassword, verifyPassword } from '../services/passwordService.js';
 import { createSession, revokeAllSessionsForUser, signSessionToken } from '../services/sessionService.js';
 import { getPublicUserById, updateProfile } from '../services/userService.js';
 import { authenticate } from '../middleware/auth.js';
+<<<<<<< HEAD
 import { recordAuditSafe } from '../services/auditService.js';
+=======
+>>>>>>> 0d0f83b7c123d68fd51876797d558934ee37b72e
 
 export function createProfileRouter(limiters) {
   const router = Router();
@@ -64,7 +67,10 @@ export function createProfileRouter(limiters) {
       return createSession(userId, { userAgent: req.get('user-agent'), ip: req.ip }, run);
     });
 
+<<<<<<< HEAD
     await recordAuditSafe({ category: 'SECURITY', action: 'PASSWORD_CHANGED', actorUserId: userId, ip: req.ip });
+=======
+>>>>>>> 0d0f83b7c123d68fd51876797d558934ee37b72e
     setSessionCookie(res, signSessionToken(sessionId, userId));
     setCsrfCookie(res, newCsrfToken());
     res.json({

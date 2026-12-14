@@ -40,6 +40,7 @@ export const Icon = {
   Chevron: (p) => (
     <svg {...base} {...p}><path d="m9 6 6 6-6 6" /></svg>
   ),
+<<<<<<< HEAD
   Check: (p) => (
     <svg {...base} {...p}><circle cx="12" cy="12" r="8.5" /><path d="m8.5 12.3 2.4 2.4 4.6-5" /></svg>
   ),
@@ -61,4 +62,6 @@ export const Icon = {
   Gear: (p) => (
     <svg {...base} {...p}><circle cx="12" cy="12" r="3" /><path d="M12 3.5v2.3M12 18.2v2.3M3.5 12h2.3M18.2 12h2.3M6 6l1.6 1.6M16.4 16.4 18 18M18 6l-1.6 1.6M7.6 16.4 6 18" /></svg>
   ),
+=======
+>>>>>>> 0d0f83b7c123d68fd51876797d558934ee37b72e
 };

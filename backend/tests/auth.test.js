@@ -34,7 +34,11 @@ describe('signup', () => {
     const res = await c.post('/api/auth/signup', data);
     assert.equal(res.status, 201);
     assert.equal(res.json.user.username, data.username);
+<<<<<<< HEAD
     assert.equal(res.json.user.role, 'STUDENT');
+=======
+    assert.equal(res.json.user.role, 'USER');
+>>>>>>> 0d0f83b7c123d68fd51876797d558934ee37b72e
     assert.equal(c.cookie('lt_session'), undefined, 'no session cookie after signup');
 
     const { rows } = await query('SELECT password_hash FROM users WHERE username = $1', [data.username]);
@@ -299,9 +303,15 @@ describe('protected routes', () => {
       }
       return outcome;
     };
+<<<<<<< HEAD
     assert.equal(run({ role: 'STUDENT' }, 'ADMIN'), 403);
     assert.equal(run({ role: 'ADMIN' }, 'ADMIN'), 'passed');
     assert.equal(run({ role: 'STUDENT' }, 'STUDENT', 'ADMIN'), 'passed');
+=======
+    assert.equal(run({ role: 'USER' }, 'ADMIN'), 403);
+    assert.equal(run({ role: 'ADMIN' }, 'ADMIN'), 'passed');
+    assert.equal(run({ role: 'USER' }, 'USER', 'ADMIN'), 'passed');
+>>>>>>> 0d0f83b7c123d68fd51876797d558934ee37b72e
     assert.equal(run(undefined, 'ADMIN'), 401);
   });
 
@@ -309,7 +319,11 @@ describe('protected routes', () => {
     const c = new Client(srv.base);
     const res = await c.post('/api/auth/signup', { ...newUserData(), role: 'ADMIN', roleId: 2 });
     assert.equal(res.status, 201);
+<<<<<<< HEAD
     assert.equal(res.json.user.role, 'STUDENT');
+=======
+    assert.equal(res.json.user.role, 'USER');
+>>>>>>> 0d0f83b7c123d68fd51876797d558934ee37b72e
   });
 });
 
@@ -395,7 +409,11 @@ describe('profile', () => {
     for (const body of [{ role: 'ADMIN' }, { is_active: false }, { passwordHash: 'x' }, { fullName: 'Okay Name', role: 'ADMIN' }]) {
       assert.equal((await client.patch('/api/profile', body)).status, 400, JSON.stringify(body));
     }
+<<<<<<< HEAD
     assert.equal((await client.get('/api/profile')).json.user.role, 'STUDENT');
+=======
+    assert.equal((await client.get('/api/profile')).json.user.role, 'USER');
+>>>>>>> 0d0f83b7c123d68fd51876797d558934ee37b72e
   });
 
   test('rejects an email already used by another account', async () => {
