@@ -2,11 +2,8 @@ import { HttpError } from '../utils/httpError.js';
 import { SESSION_COOKIE, clearAuthCookies } from '../utils/cookies.js';
 import { readSessionToken, validateAndTouchSession } from '../services/sessionService.js';
 import { toPublicUser } from '../services/userService.js';
-<<<<<<< HEAD
 import { can } from '../auth/permissions.js';
 import { recordAuditSafe } from '../services/auditService.js';
-=======
->>>>>>> 0d0f83b7c123d68fd51876797d558934ee37b72e
 
 /**
  * Requires a valid signed-in session. On success sets req.user (public fields only) and req.sessionId.
@@ -44,7 +41,6 @@ export const requireRole =
   (...allowedRoles) =>
   (req, _res, next) => {
     if (!req.user) throw new HttpError(401, 'Please sign in to continue.', { code: 'UNAUTHENTICATED' });
-<<<<<<< HEAD
     if (!allowedRoles.includes(req.user.role)) deny(req);
     next();
   };
@@ -67,10 +63,5 @@ export const requirePermission =
   (req, _res, next) => {
     if (!req.user) throw new HttpError(401, 'Please sign in to continue.', { code: 'UNAUTHENTICATED' });
     if (!can(req.user.role, permission)) deny(req);
-=======
-    if (!allowedRoles.includes(req.user.role)) {
-      throw new HttpError(403, 'You do not have permission to do that.', { code: 'FORBIDDEN' });
-    }
->>>>>>> 0d0f83b7c123d68fd51876797d558934ee37b72e
     next();
   };

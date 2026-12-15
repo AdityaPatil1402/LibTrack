@@ -4,10 +4,7 @@ import { useAuth } from '../auth/AuthContext.jsx';
 import { FullScreenSpinner, Logo } from './ui.jsx';
 import { Icon } from './icons.jsx';
 import { initials } from '../lib/format.js';
-<<<<<<< HEAD
 import { NAV, ROLE_LABEL, SEARCH_TARGET } from '../lib/roles.js';
-=======
->>>>>>> 0d0f83b7c123d68fd51876797d558934ee37b72e
 
 /** Only signed-in members get through; everyone else is sent to the login screen. */
 export function ProtectedRoute() {
@@ -34,23 +31,12 @@ export function PublicOnlyRoute() {
   return <Outlet />;
 }
 
-<<<<<<< HEAD
 /** Screens that belong to certain roles. The server is the real gate; this just keeps people off screens that would only show 403s. */
 export function RoleRoute({ roles }) {
   const { user } = useAuth();
   return roles.includes(user.role) ? <Outlet /> : <Navigate to="/dashboard" replace />;
 }
 
-=======
-const NAV_ITEMS = [
-  { to: '/dashboard', label: 'Dashboard', icon: Icon.Dashboard },
-  { to: '/search', label: 'Search Books', icon: Icon.Search },
-  { to: '/my-books', label: 'My Books', icon: Icon.Books },
-  { to: '/reservations', label: 'Reservations', icon: Icon.Bookmark },
-  { to: '/reservation-history', label: 'Reservation History', icon: Icon.History },
-  { to: '/profile', label: 'Profile', icon: Icon.User },
-];
->>>>>>> 0d0f83b7c123d68fd51876797d558934ee37b72e
 
 /** Closes a popover when the user clicks outside it or presses Escape. */
 function usePopover() {
@@ -72,12 +58,8 @@ function usePopover() {
   return { open, setOpen, ref };
 }
 
-<<<<<<< HEAD
 function GlobalSearch({ role }) {
   const target = SEARCH_TARGET[role];
-=======
-function GlobalSearch() {
->>>>>>> 0d0f83b7c123d68fd51876797d558934ee37b72e
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const location = useLocation();
@@ -85,22 +67,13 @@ function GlobalSearch() {
 
   // Keep the box in step with the search page's query; clear it elsewhere.
   useEffect(() => {
-<<<<<<< HEAD
     setText(location.pathname === target.path ? params.get('q') || '' : '');
   }, [location.pathname, params, target.path]);
-=======
-    setText(location.pathname === '/search' ? params.get('q') || '' : '');
-  }, [location.pathname, params]);
->>>>>>> 0d0f83b7c123d68fd51876797d558934ee37b72e
 
   const submit = (event) => {
     event.preventDefault();
     const q = text.trim();
-<<<<<<< HEAD
     navigate(q ? `${target.path}?q=${encodeURIComponent(q)}` : target.path);
-=======
-    navigate(q ? `/search?q=${encodeURIComponent(q)}` : '/search');
->>>>>>> 0d0f83b7c123d68fd51876797d558934ee37b72e
   };
 
   return (
@@ -110,13 +83,8 @@ function GlobalSearch() {
         type="search"
         value={text}
         onChange={(event) => setText(event.target.value)}
-<<<<<<< HEAD
         placeholder={target.placeholder}
         aria-label={target.placeholder}
-=======
-        placeholder="Search by title or ISBN"
-        aria-label="Search books by title or ISBN"
->>>>>>> 0d0f83b7c123d68fd51876797d558934ee37b72e
         maxLength={100}
       />
     </form>
@@ -159,10 +127,7 @@ function ProfileMenu() {
             <div>
               <strong>{user.fullName}</strong>
               <p className="muted small">@{user.username}</p>
-<<<<<<< HEAD
               <span className="role-chip">{ROLE_LABEL[user.role]}</span>
-=======
->>>>>>> 0d0f83b7c123d68fd51876797d558934ee37b72e
             </div>
           </div>
           <button
@@ -186,12 +151,8 @@ function ProfileMenu() {
 }
 
 function AppShell() {
-<<<<<<< HEAD
   const { logout, user } = useAuth();
   const navItems = NAV[user.role] ?? NAV.STUDENT;
-=======
-  const { logout } = useAuth();
->>>>>>> 0d0f83b7c123d68fd51876797d558934ee37b72e
   const { pathname } = useLocation();
   const narrow = pathname === '/profile';
 
@@ -203,11 +164,7 @@ function AppShell() {
           <span>LibTrack</span>
         </div>
         <nav aria-label="Main">
-<<<<<<< HEAD
           {navItems.map(({ to, label, icon: NavIcon }) => (
-=======
-          {NAV_ITEMS.map(({ to, label, icon: NavIcon }) => (
->>>>>>> 0d0f83b7c123d68fd51876797d558934ee37b72e
             <NavLink key={to} to={to} className="side-link" title={label}>
               <NavIcon />
               <span>{label}</span>
@@ -222,15 +179,9 @@ function AppShell() {
 
       <div className="shell-main">
         <header className="topbar-v2">
-<<<<<<< HEAD
           <GlobalSearch role={user.role} />
           <div className="topbar-actions">
             {user.role === 'STUDENT' && <NotificationBell />}
-=======
-          <GlobalSearch />
-          <div className="topbar-actions">
-            <NotificationBell />
->>>>>>> 0d0f83b7c123d68fd51876797d558934ee37b72e
             <ProfileMenu />
           </div>
         </header>

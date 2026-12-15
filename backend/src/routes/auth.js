@@ -25,10 +25,7 @@ import {
   recordLogin,
 } from '../services/userService.js';
 import { authenticate } from '../middleware/auth.js';
-<<<<<<< HEAD
 import { recordAuditSafe } from '../services/auditService.js';
-=======
->>>>>>> 0d0f83b7c123d68fd51876797d558934ee37b72e
 
 export function createAuthRouter(limiters) {
   const router = Router();
@@ -70,7 +67,6 @@ export function createAuthRouter(limiters) {
     // Always verify (against a dummy hash if the user is unknown) so timing does not leak which accounts exist.
     const passwordOk = await verifyPassword(password, found?.password_hash);
     if (!found || !passwordOk) {
-<<<<<<< HEAD
       await recordAuditSafe({
         category: 'SECURITY', action: 'LOGIN_FAILED', actorUserId: found?.id ?? null,
         details: { identifier: identifier.trim().slice(0, 80) }, ip: req.ip,
@@ -79,11 +75,6 @@ export function createAuthRouter(limiters) {
     }
     if (!found.is_active) {
       await recordAuditSafe({ category: 'SECURITY', action: 'LOGIN_BLOCKED_DEACTIVATED', actorUserId: found.id, ip: req.ip });
-=======
-      throw new HttpError(401, 'Invalid username/email or password.', { code: 'INVALID_CREDENTIALS' });
-    }
-    if (!found.is_active) {
->>>>>>> 0d0f83b7c123d68fd51876797d558934ee37b72e
       throw new HttpError(403, 'This account has been deactivated. Please contact the library.', {
         code: 'ACCOUNT_DEACTIVATED',
       });
@@ -91,10 +82,7 @@ export function createAuthRouter(limiters) {
 
     const sessionId = await createSession(found.id, { userAgent: req.get('user-agent'), ip: req.ip });
     await recordLogin(found.id);
-<<<<<<< HEAD
     await recordAuditSafe({ category: 'SECURITY', action: 'LOGIN_SUCCESS', actorUserId: found.id, ip: req.ip });
-=======
->>>>>>> 0d0f83b7c123d68fd51876797d558934ee37b72e
 
     setSessionCookie(res, signSessionToken(sessionId, found.id));
     setCsrfCookie(res, newCsrfToken());

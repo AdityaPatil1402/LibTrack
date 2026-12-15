@@ -17,12 +17,9 @@ export async function getInactivityMinutes(runner = query) {
   return cachedMinutes.value;
 }
 
-<<<<<<< HEAD
 /** Drops the cached timeout so an administrator's change applies immediately. */
 export const resetInactivityCache = () => { cachedMinutes = { value: cachedMinutes.value, loadedAt: 0 }; };
 
-=======
->>>>>>> 0d0f83b7c123d68fd51876797d558934ee37b72e
 // ---- JWT ---------------------------------------------------------------------------------------
 export function signSessionToken(sessionId, userId) {
   return jwt.sign({ sid: sessionId }, env.jwtSecret, {

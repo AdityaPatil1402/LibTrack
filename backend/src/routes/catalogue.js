@@ -2,11 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { HttpError } from '../utils/httpError.js';
 import { parseOrThrow } from '../utils/validation.js';
-<<<<<<< HEAD
 import { authenticate, requirePermission } from '../middleware/auth.js';
-=======
-import { authenticate } from '../middleware/auth.js';
->>>>>>> 0d0f83b7c123d68fd51876797d558934ee37b72e
 import { getBookDetails, getFilterOptions, getRecommendations, searchBooks } from '../services/catalogueService.js';
 
 const id = z.coerce.number().int().positive();
@@ -25,11 +21,7 @@ const bookIdSchema = z.object({ id: id });
 /** Catalogue API. Read-only; everything here requires a signed-in member. */
 export function createCatalogueRouter() {
   const router = Router();
-<<<<<<< HEAD
   router.use(authenticate, requirePermission('catalogue:browse'));
-=======
-  router.use(authenticate);
->>>>>>> 0d0f83b7c123d68fd51876797d558934ee37b72e
 
   router.get('/books', async (req, res) => {
     const params = parseOrThrow(searchSchema, req.query);

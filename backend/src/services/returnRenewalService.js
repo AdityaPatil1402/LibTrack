@@ -230,19 +230,11 @@ export async function renewIssue(userId, issueId) {
  * Marks an active loan's copy as LOST and finalises the fine on THE DATE IT IS MARKED LOST (counted
  * through that day). The loan closes with status LOST and the copy becomes LOST.
  *
-<<<<<<< HEAD
  * Marking a loan lost is a staff decision. It is reachable only through POST /api/circulation/issues/:id/mark-lost
  * (LIBRARIAN or ADMIN, permission circulation:manage); no student can reach it. The fine rule for LOST is implemented
  * once, here.
  */
 export async function markIssueLost(issueId, actorUserId = null, reason = null) {
-=======
- * There is deliberately NO HTTP route for this: marking a copy lost is an administrator decision and the
- * admin interface is outside this project, so no member can reach it. It exists so the fine rule for LOST
- * is implemented once, in the right place, and is covered by tests.
- */
-export async function markIssueLost(issueId, actorUserId = null) {
->>>>>>> 0d0f83b7c123d68fd51876797d558934ee37b72e
   const config = await getCirculationConfig();
 
   return withTransaction(async (client) => {
@@ -273,10 +265,7 @@ export async function markIssueLost(issueId, actorUserId = null) {
       type: 'BOOK_LOST',
       previous: { issueStatus: 'ACTIVE', copyStatus: 'ISSUED', dueDate: issue.due_date },
       next: { issueStatus: 'LOST', copyStatus: 'LOST', lostDate: issue.today, overdueDays, fineInr: fine.amount },
-<<<<<<< HEAD
       reason,
-=======
->>>>>>> 0d0f83b7c123d68fd51876797d558934ee37b72e
     });
     if (fine.amount > 0) {
       await insertEvent(client, {

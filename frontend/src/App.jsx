@@ -1,11 +1,7 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider } from './auth/AuthContext.jsx';
-<<<<<<< HEAD
 import { ProtectedRoute, PublicOnlyRoute, RoleRoute } from './components/Layouts.jsx';
 import { useAuth } from './auth/AuthContext.jsx';
-=======
-import { ProtectedRoute, PublicOnlyRoute } from './components/Layouts.jsx';
->>>>>>> 0d0f83b7c123d68fd51876797d558934ee37b72e
 import LoginPage from './pages/LoginPage.jsx';
 import SignupPage from './pages/SignupPage.jsx';
 import DashboardPage from './pages/DashboardPage.jsx';
@@ -15,7 +11,6 @@ import BookDetailsPage from './pages/BookDetailsPage.jsx';
 import IssueBookPage from './pages/IssueBookPage.jsx';
 import ComingSoonPage from './pages/ComingSoonPage.jsx';
 import MyBooksPage from './pages/MyBooksPage.jsx';
-<<<<<<< HEAD
 import LibrarianDashboard from './pages/staff/LibrarianDashboard.jsx';
 import AdminDashboard from './pages/staff/AdminDashboard.jsx';
 import InventoryPage from './pages/staff/InventoryPage.jsx';
@@ -36,8 +31,6 @@ function RoleDashboard() {
   if (user.role === 'LIBRARIAN') return <LibrarianDashboard />;
   return <DashboardPage />;
 }
-=======
->>>>>>> 0d0f83b7c123d68fd51876797d558934ee37b72e
 
 // There is deliberately no public landing page: visitors go straight to sign in.
 export default function App() {
@@ -51,7 +44,6 @@ export default function App() {
           </Route>
 
           <Route element={<ProtectedRoute />}>
-<<<<<<< HEAD
             <Route path="/dashboard" element={<RoleDashboard />} />
             <Route path="/profile" element={<ProfilePage />} />
 
@@ -98,34 +90,6 @@ export default function App() {
               <Route path="/admin/audit" element={<AuditPage />} />
               <Route path="/admin/settings" element={<SettingsPage />} />
             </Route>
-=======
-            <Route path="/dashboard" element={<DashboardPage />} />
-            <Route path="/search" element={<SearchPage />} />
-            <Route path="/books/:id" element={<BookDetailsPage />} />
-            <Route path="/issue/:id" element={<IssueBookPage />} />
-            <Route path="/my-books" element={<MyBooksPage />} />
-            <Route
-              path="/reservations"
-              element={
-                <ComingSoonPage
-                  title="Reservations"
-                  phase="Phase 6"
-                  description="Your reservations, queue positions and collection holds will appear here."
-                />
-              }
-            />
-            <Route
-              path="/reservation-history"
-              element={
-                <ComingSoonPage
-                  title="Reservation History"
-                  phase="Phase 6"
-                  description="Past reservations and how each one ended will appear here."
-                />
-              }
-            />
-            <Route path="/profile" element={<ProfilePage />} />
->>>>>>> 0d0f83b7c123d68fd51876797d558934ee37b72e
           </Route>
 
           <Route path="*" element={<Navigate to="/dashboard" replace />} />

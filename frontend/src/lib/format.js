@@ -25,7 +25,6 @@ export function initials(fullName) {
   const last = parts.length > 1 ? parts[parts.length - 1][0] : '';
   return (first + last).toUpperCase();
 }
-<<<<<<< HEAD
 
 /** Date and time in the library timezone, for audit-style displays. */
 export function formatDateTime(iso, timeZone) {
@@ -37,5 +36,3 @@ export const titleCase = (text) => String(text).toLowerCase().replace(/_/g, ' ')
 
 /** A timestamp shown as a calendar date (for fields that carry a time, unlike plain due dates). */
 export const formatDay = (iso, timeZone) => (iso ? new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone }) : '');
-=======
->>>>>>> 0d0f83b7c123d68fd51876797d558934ee37b72e

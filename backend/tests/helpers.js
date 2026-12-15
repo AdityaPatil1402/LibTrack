@@ -127,7 +127,6 @@ export async function cleanupTestUsers() {
     );
     await client.query('ALTER TABLE transaction_events ENABLE TRIGGER transaction_events_no_update_delete');
 
-<<<<<<< HEAD
     await client.query('ALTER TABLE audit_logs DISABLE TRIGGER audit_logs_no_update_delete');
     await client.query(
       `DELETE FROM audit_logs
@@ -140,8 +139,6 @@ export async function cleanupTestUsers() {
     );
     await client.query('ALTER TABLE audit_logs ENABLE TRIGGER audit_logs_no_update_delete');
 
-=======
->>>>>>> 0d0f83b7c123d68fd51876797d558934ee37b72e
     await client.query(`DELETE FROM notifications WHERE user_id IN (${users})`);
     await client.query(`DELETE FROM fine_adjustments WHERE fine_id IN (SELECT id FROM fines WHERE user_id IN (${users}))`);
     await client.query(`DELETE FROM fines WHERE user_id IN (${users})`);
@@ -150,12 +147,8 @@ export async function cleanupTestUsers() {
     await client.query(`DELETE FROM users WHERE username LIKE '${TEST_PREFIX}%'`);
     await client.query(`DELETE FROM book_copies WHERE book_id IN (${books})`);
     await client.query(`DELETE FROM books WHERE copy_code_prefix LIKE '${TEST_BOOK_PREFIX}%'`);
-<<<<<<< HEAD
     await client.query(`DELETE FROM authors WHERE name LIKE 'ZZ Test%'`);
     await client.query(`DELETE FROM genres WHERE name LIKE 'ZZ Test%'`);
-=======
-    await client.query(`DELETE FROM authors WHERE name = 'ZZ Test Author'`);
->>>>>>> 0d0f83b7c123d68fd51876797d558934ee37b72e
     await client.query('COMMIT');
   } catch (err) {
     await client.query('ROLLBACK').catch(() => {});
