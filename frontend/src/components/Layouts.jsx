@@ -4,7 +4,7 @@ import { useAuth } from '../auth/AuthContext.jsx';
 import { FullScreenSpinner, Logo } from './ui.jsx';
 import { Icon } from './icons.jsx';
 import { initials } from '../lib/format.js';
-import { NAV, ROLE_LABEL, SEARCH_TARGET } from '../lib/roles.js';
+import { NAV, SEARCH_TARGET } from '../lib/roles.js';
 
 /** Only signed-in members get through; everyone else is sent to the login screen. */
 export function ProtectedRoute() {
@@ -23,7 +23,7 @@ export function ProtectedRoute() {
 
 /** Login and signup are for signed-out visitors; signed-in members go to their dashboard. */
 export function PublicOnlyRoute() {
-  const { status } = useAuth();
+  const { status, user } = useAuth();
   const location = useLocation();
 
   if (status === 'loading') return <FullScreenSpinner />;
@@ -31,10 +31,11 @@ export function PublicOnlyRoute() {
   return <Outlet />;
 }
 
-/** Screens that belong to certain roles. The server is the real gate; this just keeps people off screens that would only show 403s. */
+/** Keeps staff/admin URLs unavailable to roles that are not authorized for them. */
 export function RoleRoute({ roles }) {
   const { user } = useAuth();
-  return roles.includes(user.role) ? <Outlet /> : <Navigate to="/dashboard" replace />;
+  if (!roles.includes(user.role)) return <Navigate to="/dashboard" replace />;
+  return <Outlet />;
 }
 
 
@@ -58,8 +59,8 @@ function usePopover() {
   return { open, setOpen, ref };
 }
 
-function GlobalSearch({ role }) {
-  const target = SEARCH_TARGET[role];
+function GlobalSearch() {
+  const { user } = useAuth();
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const location = useLocation();
@@ -67,13 +68,14 @@ function GlobalSearch({ role }) {
 
   // Keep the box in step with the search page's query; clear it elsewhere.
   useEffect(() => {
-    setText(location.pathname === target.path ? params.get('q') || '' : '');
-  }, [location.pathname, params, target.path]);
+    setText(location.pathname === '/search' ? params.get('q') || '' : '');
+  }, [location.pathname, params]);
 
+  const searchTarget = SEARCH_TARGET[user.role];
   const submit = (event) => {
     event.preventDefault();
     const q = text.trim();
-    navigate(q ? `${target.path}?q=${encodeURIComponent(q)}` : target.path);
+    navigate(q ? `${searchTarget.path}?q=${encodeURIComponent(q)}` : searchTarget.path);
   };
 
   return (
@@ -83,8 +85,8 @@ function GlobalSearch({ role }) {
         type="search"
         value={text}
         onChange={(event) => setText(event.target.value)}
-        placeholder={target.placeholder}
-        aria-label={target.placeholder}
+        placeholder={SEARCH_TARGET[user.role].placeholder}
+        aria-label="Search books by title or ISBN"
         maxLength={100}
       />
     </form>
@@ -127,7 +129,6 @@ function ProfileMenu() {
             <div>
               <strong>{user.fullName}</strong>
               <p className="muted small">@{user.username}</p>
-              <span className="role-chip">{ROLE_LABEL[user.role]}</span>
             </div>
           </div>
           <button
@@ -152,7 +153,6 @@ function ProfileMenu() {
 
 function AppShell() {
   const { logout, user } = useAuth();
-  const navItems = NAV[user.role] ?? NAV.STUDENT;
   const { pathname } = useLocation();
   const narrow = pathname === '/profile';
 
@@ -164,7 +164,7 @@ function AppShell() {
           <span>LibTrack</span>
         </div>
         <nav aria-label="Main">
-          {navItems.map(({ to, label, icon: NavIcon }) => (
+          {NAV[user.role].map(({ to, label, icon: NavIcon }) => (
             <NavLink key={to} to={to} className="side-link" title={label}>
               <NavIcon />
               <span>{label}</span>
@@ -179,9 +179,9 @@ function AppShell() {
 
       <div className="shell-main">
         <header className="topbar-v2">
-          <GlobalSearch role={user.role} />
+          <GlobalSearch />
           <div className="topbar-actions">
-            {user.role === 'STUDENT' && <NotificationBell />}
+            <NotificationBell />
             <ProfileMenu />
           </div>
         </header>

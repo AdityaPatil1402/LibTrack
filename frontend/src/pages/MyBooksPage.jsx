@@ -1,10 +1,8 @@
-import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api.js';
 import { useApi } from '../hooks/useApi.js';
-import { formatDate, formatInstant, formatRupees } from '../lib/format.js';
+import { formatDate, formatRupees } from '../lib/format.js';
 import BookCover from '../components/BookCover.jsx';
-import ConfirmDialog from '../components/ConfirmDialog.jsx';
 import { Banner } from '../components/ui.jsx';
 
 const STATUS = {
@@ -13,21 +11,16 @@ const STATUS = {
   OVERDUE: { label: 'Overdue', className: 'badge-bad' },
 };
 
-const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
-
 function dueText(item) {
-  if (item.status === 'OVERDUE') return `Overdue by ${plural(item.overdueDays, 'day')}`;
+  if (item.status === 'OVERDUE') return `Overdue by ${item.overdueDays} ${item.overdueDays === 1 ? 'day' : 'days'}`;
   if (item.daysUntilDue === 0) return 'Due today';
   if (item.daysUntilDue === 1) return 'Due tomorrow';
   return `Due in ${item.daysUntilDue} days`;
 }
 
-function renewalText(renewal) {
-  if (renewal.eligible) return `Available · new due date ${formatDate(renewal.newDueDate)}`;
-  return renewal.label;
-}
+const issuedOn = (iso) => new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
 
-function LoanCard({ item, finePerDay, timezone, onReturn, onRenew }) {
+function LoanCard({ item }) {
   const status = STATUS[item.status];
   return (
     <article className={`loan-card${item.status === 'OVERDUE' ? ' is-overdue' : ''}`}>
@@ -51,7 +44,7 @@ function LoanCard({ item, finePerDay, timezone, onReturn, onRenew }) {
           </div>
           <div>
             <dt>Issued</dt>
-            <dd>{formatInstant(item.issuedAt, timezone)}</dd>
+            <dd>{issuedOn(item.issuedAt)}</dd>
           </div>
           <div>
             <dt>Due date</dt>
@@ -59,35 +52,21 @@ function LoanCard({ item, finePerDay, timezone, onReturn, onRenew }) {
           </div>
           <div>
             <dt>Renewal</dt>
-            <dd className={item.renewal.eligible ? '' : 'muted'}>{renewalText(item.renewal)}</dd>
+            <dd>{item.renewal.label}</dd>
           </div>
         </dl>
 
         {item.accruedFine > 0 && (
           <p className="loan-fine">
-            Fine so far: <strong>{formatRupees(item.accruedFine)}</strong>{' '}
-            <span className="loan-fine-note">
-              ({plural(item.overdueDays, 'day')} × ₹{finePerDay}, growing until you return it)
-            </span>
+            Fine so far: <strong>{formatRupees(item.accruedFine)}</strong>
           </p>
         )}
-
-        <div className="loan-actions">
-          <button type="button" className="btn btn-primary btn-sm btn-auto" onClick={(e) => onReturn(item, e)}>
-            Return
-          </button>
-          {item.renewal.eligible && (
-            <button type="button" className="btn btn-ghost btn-sm btn-auto" onClick={(e) => onRenew(item, e)}>
-              Renew
-            </button>
-          )}
-        </div>
       </div>
     </article>
   );
 }
 
-function HistoryRow({ item, timezone }) {
+function HistoryRow({ item }) {
   return (
     <li>
       <BookCover book={{ id: item.book.id, ...item.book }} className="cover-xs" />
@@ -95,129 +74,18 @@ function HistoryRow({ item, timezone }) {
         <Link to={`/books/${item.book.id}`}>{item.book.title}</Link>
         <p className="muted small">
           {item.book.author} · Copy {item.copyCode}
-          {item.renewed ? ' · Renewed once' : ''}
         </p>
       </div>
       <div className="due-when">
         <strong>{item.status === 'LOST' ? 'Lost' : 'Returned'}</strong>
-        <span className="muted small">{formatInstant(item.closedAt, timezone)}</span>
-        {item.fine > 0 ? (
-          <span className="small fine-text">
-            Fine {formatRupees(item.fine)} · {plural(item.overdueDays, 'day')} late
-          </span>
-        ) : (
-          <span className="small muted">No fine</span>
-        )}
+        <span className="muted small">{issuedOn(item.closedAt)}</span>
       </div>
     </li>
   );
 }
 
-function ReturnDialogBody({ item, finePerDay }) {
-  const overdue = item.overdueDays > 0;
-  return (
-    <>
-      <p className="muted">You are about to return this book to the library.</p>
-      <dl className="dialog-facts">
-        <div>
-          <dt>Book</dt>
-          <dd>
-            {item.book.title}
-            <span className="muted"> by {item.book.author}</span>
-          </dd>
-        </div>
-        <div>
-          <dt>Copy ID</dt>
-          <dd>{item.copyCode}</dd>
-        </div>
-        <div>
-          <dt>Due date</dt>
-          <dd>{formatDate(item.dueDate)}</dd>
-        </div>
-      </dl>
-      {overdue ? (
-        <p className="dialog-note dialog-note-bad">
-          Overdue by {plural(item.overdueDays, 'day')}. A fine of <strong>{formatRupees(item.accruedFine)}</strong> (
-          {plural(item.overdueDays, 'day')} × ₹{finePerDay}) will be recorded when you return it.
-        </p>
-      ) : (
-        <p className="dialog-note dialog-note-good">Returned on time, so no fine applies.</p>
-      )}
-      <p className="muted small">
-        The copy goes to the library for inspection before anyone can borrow it again. This cannot be undone.
-      </p>
-    </>
-  );
-}
-
-function RenewDialogBody({ item }) {
-  return (
-    <>
-      <p className="muted">Extend your loan once, from its current due date.</p>
-      <dl className="dialog-facts">
-        <div>
-          <dt>Book</dt>
-          <dd>
-            {item.book.title}
-            <span className="muted"> by {item.book.author}</span>
-          </dd>
-        </div>
-        <div>
-          <dt>Copy ID</dt>
-          <dd>{item.copyCode}</dd>
-        </div>
-        <div>
-          <dt>Current due date</dt>
-          <dd>{formatDate(item.dueDate)}</dd>
-        </div>
-        <div>
-          <dt>New due date</dt>
-          <dd>
-            <strong>{formatDate(item.renewal.newDueDate)}</strong>
-            <span className="muted"> (+{plural(item.renewal.extendsByDays, 'day')})</span>
-          </dd>
-        </div>
-      </dl>
-      <p className="muted small">A loan can be renewed only once, and only before it is overdue.</p>
-    </>
-  );
-}
-
 export default function MyBooksPage() {
   const { data, error, loading, reload } = useApi((signal) => api.myBooks(signal), []);
-  const [dialog, setDialog] = useState(null); // { kind: 'return' | 'renew', item }
-  const [busy, setBusy] = useState(false);
-  const [dialogError, setDialogError] = useState('');
-  const [notice, setNotice] = useState('');
-
-  const open = (kind) => (item) => {
-    setNotice('');
-    setDialogError('');
-    setDialog({ kind, item });
-  };
-  const closeDialog = () => {
-    if (busy) return;
-    setDialog(null);
-    setDialogError('');
-  };
-
-  async function confirm() {
-    const { kind, item } = dialog;
-    setBusy(true);
-    setDialogError('');
-    try {
-      const result = kind === 'return' ? await api.returnBook(item.issueId) : await api.renewBook(item.issueId);
-      setNotice(result.message);
-      setDialog(null);
-      reload(); // refreshes the lists in place; the page itself is not reloaded
-    } catch (err) {
-      setDialogError(err.message);
-      // The page may be out of date (for example the book was returned from another tab): refresh behind the dialog.
-      if (err.status === 404 || err.status === 409) reload();
-    } finally {
-      setBusy(false);
-    }
-  }
 
   return (
     <div className="stack-lg">
@@ -225,15 +93,6 @@ export default function MyBooksPage() {
         <h1>My Books</h1>
         <p>The books you currently have on loan.</p>
       </div>
-
-      {notice && (
-        <Banner kind="success">
-          {notice}{' '}
-          <button type="button" className="link-btn" onClick={() => setNotice('')}>
-            Dismiss
-          </button>
-        </Banner>
-      )}
 
       {error && (
         <Banner>
@@ -278,14 +137,7 @@ export default function MyBooksPage() {
             ) : (
               <div className="loan-list">
                 {data.active.map((item) => (
-                  <LoanCard
-                    key={item.issueId}
-                    item={item}
-                    finePerDay={data.finePerDay}
-                    timezone={data.timezone}
-                    onReturn={open('return')}
-                    onRenew={open('renew')}
-                  />
+                  <LoanCard key={item.issueId} item={item} />
                 ))}
               </div>
             )}
@@ -300,37 +152,12 @@ export default function MyBooksPage() {
             ) : (
               <ul className="due-list panel">
                 {data.history.map((item) => (
-                  <HistoryRow key={item.issueId} item={item} timezone={data.timezone} />
+                  <HistoryRow key={item.issueId} item={item} />
                 ))}
               </ul>
             )}
           </section>
         </>
-      )}
-
-      {dialog?.kind === 'return' && (
-        <ConfirmDialog
-          title="Return this book?"
-          confirmLabel="Return book"
-          onConfirm={confirm}
-          onCancel={closeDialog}
-          busy={busy}
-          error={dialogError}
-        >
-          <ReturnDialogBody item={dialog.item} finePerDay={data?.finePerDay ?? 2} />
-        </ConfirmDialog>
-      )}
-      {dialog?.kind === 'renew' && (
-        <ConfirmDialog
-          title="Renew this book?"
-          confirmLabel="Renew book"
-          onConfirm={confirm}
-          onCancel={closeDialog}
-          busy={busy}
-          error={dialogError}
-        >
-          <RenewDialogBody item={dialog.item} />
-        </ConfirmDialog>
       )}
     </div>
   );

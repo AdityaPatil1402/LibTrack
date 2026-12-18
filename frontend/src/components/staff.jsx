@@ -136,7 +136,7 @@ export const Tabs = ({ tabs, value, onChange }) => (
 export function StatCard({ icon: CardIcon, label, value, note, tone, to }) {
   const body = (
     <>
-      <span className="stat-icon"><CardIcon /></span>
+      {CardIcon ? <span className="stat-icon"><CardIcon /></span> : null}
       <p className="stat-label">{label}</p>
       <p className="stat-value">{value}</p>
       <p className="stat-note">{note}</p>

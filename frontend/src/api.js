@@ -73,6 +73,12 @@ async function request(method, path, body, signal) {
   return data;
 }
 
+function cleanParams(params) {
+  return Object.fromEntries(
+    Object.entries(params || {}).filter(([, value]) => value !== undefined && value !== null && value !== '')
+  );
+}
+
 export const api = {
   signup: (values) => request('POST', '/api/auth/signup', values),
   login: (identifier, password) => request('POST', '/api/auth/login', { identifier, password }),
@@ -93,63 +99,55 @@ export const api = {
     }
     return request('GET', `/api/catalogue/books?${query}`, undefined, signal);
   },
+  // Staff dashboards and operations
+  librarianDashboard: (signal) => request('GET', '/api/staff/librarian/dashboard', undefined, signal),
+  adminDashboard: (signal) => request('GET', '/api/staff/admin/dashboard', undefined, signal),
+  inventorySummary: (signal) => request('GET', '/api/staff/inventory/summary', undefined, signal),
+  inventoryTitles: (params, signal) => request('GET', `/api/staff/inventory/titles?${new URLSearchParams(cleanParams(params))}`, undefined, signal),
+  inventoryCopies: (params, signal) => request('GET', `/api/staff/inventory/copies?${new URLSearchParams(cleanParams(params))}`, undefined, signal),
+  inventoryCopy: (id, signal) => request('GET', `/api/staff/inventory/copies/${encodeURIComponent(id)}`, undefined, signal),
+  addCopy: (values) => request('POST', '/api/staff/inventory/copies', values),
+  updateCopy: (id, values) => request('PATCH', `/api/staff/inventory/copies/${encodeURIComponent(id)}`, values),
+  changeCopyStatus: (id, values) => request('POST', `/api/staff/inventory/copies/${encodeURIComponent(id)}/status`, values),
+  inspections: (signal) => request('GET', '/api/staff/inventory/inspections', undefined, signal),
+  inspectCopy: (id, values) => request('POST', `/api/staff/inventory/inspections/${encodeURIComponent(id)}`, values),
+  staffIssues: (params, signal) => request('GET', `/api/staff/circulation/issues?${new URLSearchParams(cleanParams(params))}`, undefined, signal),
+  staffIssue: (id, signal) => request('GET', `/api/staff/circulation/issues/${encodeURIComponent(id)}`, undefined, signal),
+  markLoanLost: (id, values) => request('POST', `/api/staff/circulation/issues/${encodeURIComponent(id)}/mark-lost`, values),
+  staffFines: (params, signal) => request('GET', `/api/staff/circulation/fines?${new URLSearchParams(cleanParams(params))}`, undefined, signal),
+  adjustFine: (id, values) => request('POST', `/api/staff/circulation/fines/${encodeURIComponent(id)}/adjustments`, values),
+  reverseAdjustment: (fineId, adjustmentId, values) => request('POST', `/api/staff/circulation/fines/${encodeURIComponent(fineId)}/adjustments/${encodeURIComponent(adjustmentId)}/reverse`, values),
+  reservationQueues: (signal) => request('GET', '/api/staff/circulation/reservations', undefined, signal),
+  staffEvents: (params, signal) => request('GET', `/api/staff/circulation/events?${new URLSearchParams(cleanParams(params))}`, undefined, signal),
+
+  // Admin users, catalogue and system
+  adminUsers: (params, signal) => request('GET', `/api/admin/users?${new URLSearchParams(cleanParams(params))}`, undefined, signal),
+  adminUser: (id, signal) => request('GET', `/api/admin/users/${encodeURIComponent(id)}`, undefined, signal),
+  setUserStatus: (id, values) => request('POST', `/api/admin/users/${encodeURIComponent(id)}/status`, values),
+  setUserRole: (id, values) => request('POST', `/api/admin/users/${encodeURIComponent(id)}/role`, values),
+  adminBooks: (params, signal) => request('GET', `/api/admin/catalogue/books?${new URLSearchParams(cleanParams(params))}`, undefined, signal),
+  adminGenres: (signal) => request('GET', '/api/admin/catalogue/genres', undefined, signal),
+  adminAuthors: (params, signal) => request('GET', `/api/admin/catalogue/authors?${new URLSearchParams(cleanParams(params))}`, undefined, signal),
+  createBook: (values) => request('POST', '/api/admin/catalogue/books', values),
+  updateBook: (id, values) => request('PATCH', `/api/admin/catalogue/books/${encodeURIComponent(id)}`, values),
+  archiveBook: (id, values) => request('POST', `/api/admin/catalogue/books/${encodeURIComponent(id)}/archive`, values),
+  saveGenre: (id, name) => id
+    ? request('PATCH', `/api/admin/catalogue/genres/${encodeURIComponent(id)}`, { name })
+    : request('POST', '/api/admin/catalogue/genres', { name }),
+  saveAuthor: (id, name) => id
+    ? request('PATCH', `/api/admin/catalogue/authors/${encodeURIComponent(id)}`, { name })
+    : request('POST', '/api/admin/catalogue/authors', { name }),
+  settings: (signal) => request('GET', '/api/admin/settings', undefined, signal),
+  saveSettings: (values) => request('PATCH', '/api/admin/settings', values),
+  auditLog: (params, signal) => request('GET', `/api/admin/audit?${new URLSearchParams(cleanParams(params))}`, undefined, signal),
+  reports: (signal) => request('GET', '/api/admin/reports', undefined, signal),
+
   // Issuing and My Books
   issueEligibility: (bookId, signal) => request('GET', `/api/issues/eligibility?bookId=${encodeURIComponent(bookId)}`, undefined, signal),
   issueBook: (bookId) => request('POST', '/api/issues', { bookId }),
   myBooks: (signal) => request('GET', '/api/issues/mine', undefined, signal),
-  returnBook: (issueId) => request('POST', `/api/issues/${encodeURIComponent(issueId)}/return`),
-  renewBook: (issueId) => request('POST', `/api/issues/${encodeURIComponent(issueId)}/renew`),
   book: (id, signal) => request('GET', `/api/catalogue/books/${encodeURIComponent(id)}`, undefined, signal),
-
-  // Staff (LIBRARIAN and ADMIN): dashboards, inventory, inspections, circulation. The server enforces roles.
-  librarianDashboard: (signal) => request('GET', '/api/staff/librarian/dashboard', undefined, signal),
-  adminDashboard: (signal) => request('GET', '/api/staff/admin/dashboard', undefined, signal),
-  inventoryTitles: (p, signal) => request('GET', `/api/staff/inventory/titles${qs(p)}`, undefined, signal),
-  inventoryCopies: (p, signal) => request('GET', `/api/staff/inventory/copies${qs(p)}`, undefined, signal),
-  inventoryCopy: (id, signal) => request('GET', `/api/staff/inventory/copies/${id}`, undefined, signal),
-  addCopy: (values) => request('POST', '/api/staff/inventory/copies', values),
-  updateCopy: (id, values) => request('PATCH', `/api/staff/inventory/copies/${id}`, values),
-  changeCopyStatus: (id, values) => request('POST', `/api/staff/inventory/copies/${id}/status`, values),
-  inspections: (signal) => request('GET', '/api/staff/inventory/inspections', undefined, signal),
-  inspectCopy: (id, values) => request('POST', `/api/staff/inventory/inspections/${id}`, values),
-  staffIssues: (p, signal) => request('GET', `/api/staff/circulation/issues${qs(p)}`, undefined, signal),
-  staffIssue: (id, signal) => request('GET', `/api/staff/circulation/issues/${id}`, undefined, signal),
-  markLoanLost: (id, values) => request('POST', `/api/staff/circulation/issues/${id}/mark-lost`, values),
-  staffFines: (p, signal) => request('GET', `/api/staff/circulation/fines${qs(p)}`, undefined, signal),
-  adjustFine: (id, values) => request('POST', `/api/staff/circulation/fines/${id}/adjustments`, values),
-  reverseAdjustment: (fineId, adjId, values) => request('POST', `/api/staff/circulation/fines/${fineId}/adjustments/${adjId}/reverse`, values),
-  reservationQueues: (signal) => request('GET', '/api/staff/circulation/reservations', undefined, signal),
-  staffEvents: (p, signal) => request('GET', `/api/staff/circulation/events${qs(p)}`, undefined, signal),
-
-  // Administration (ADMIN)
-  adminUsers: (p, signal) => request('GET', `/api/admin/users${qs(p)}`, undefined, signal),
-  adminUser: (id, signal) => request('GET', `/api/admin/users/${id}`, undefined, signal),
-  setUserStatus: (id, values) => request('POST', `/api/admin/users/${id}/status`, values),
-  setUserRole: (id, values) => request('POST', `/api/admin/users/${id}/role`, values),
-  adminBooks: (p, signal) => request('GET', `/api/admin/catalogue/books${qs(p)}`, undefined, signal),
-  adminBook: (id, signal) => request('GET', `/api/admin/catalogue/books/${id}`, undefined, signal),
-  createBook: (values) => request('POST', '/api/admin/catalogue/books', values),
-  updateBook: (id, values) => request('PATCH', `/api/admin/catalogue/books/${id}`, values),
-  archiveBook: (id, values) => request('POST', `/api/admin/catalogue/books/${id}/archive`, values),
-  adminGenres: (signal) => request('GET', '/api/admin/catalogue/genres', undefined, signal),
-  saveGenre: (id, name) => (id ? request('PATCH', `/api/admin/catalogue/genres/${id}`, { name }) : request('POST', '/api/admin/catalogue/genres', { name })),
-  adminAuthors: (p, signal) => request('GET', `/api/admin/catalogue/authors${qs(p)}`, undefined, signal),
-  saveAuthor: (id, name) => (id ? request('PATCH', `/api/admin/catalogue/authors/${id}`, { name }) : request('POST', '/api/admin/catalogue/authors', { name })),
-  settings: (signal) => request('GET', '/api/admin/settings', undefined, signal),
-  saveSettings: (values) => request('PATCH', '/api/admin/settings', values),
-  auditLog: (p, signal) => request('GET', `/api/admin/audit${qs(p)}`, undefined, signal),
-  reports: (signal) => request('GET', '/api/admin/reports', undefined, signal),
 };
-
-/** Builds "?a=1&b=2" from an object, skipping empty values. */
-function qs(params = {}) {
-  const query = new URLSearchParams();
-  for (const [key, value] of Object.entries(params)) {
-    if (value !== undefined && value !== null && value !== '' && value !== false) query.set(key, String(value));
-  }
-  const text = query.toString();
-  return text ? `?${text}` : '';
-}
 
 /** Splits an ApiError into messages for individual fields and one general message. */
 export function describeError(err) {
