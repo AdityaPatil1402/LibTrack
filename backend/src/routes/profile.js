@@ -5,7 +5,7 @@ import { parseOrThrow, passwordChangeSchema, profileUpdateSchema } from '../util
 import { newCsrfToken, setCsrfCookie, setSessionCookie } from '../utils/cookies.js';
 import { hashPassword, verifyPassword } from '../services/passwordService.js';
 import { createSession, revokeAllSessionsForUser, signSessionToken } from '../services/sessionService.js';
-import { getPublicUserById, updateProfile } from '../services/userService.js';
+import { getPublicUserById, getUserInterests, replaceUserInterests, updateProfile } from '../services/userService.js';
 import { authenticate } from '../middleware/auth.js';
 import { recordAuditSafe } from '../services/auditService.js';
 
@@ -17,6 +17,10 @@ export function createProfileRouter(limiters) {
     res.json({ user: req.user });
   });
 
+  router.get('/interests', async (req, res) => {
+    res.json(await getUserInterests(req.user.id));
+  });
+
   // Members may change full name, email and phone only. The username is permanent.
   router.patch('/', async (req, res) => {
     if (req.body && Object.hasOwn(req.body, 'username')) {
@@ -25,9 +29,22 @@ export function createProfileRouter(limiters) {
         fieldErrors: { username: 'Username cannot be changed.' },
       });
     }
-    const changes = parseOrThrow(profileUpdateSchema, req.body);
-    const user = await updateProfile(req.user.id, changes);
-    res.json({ user, message: 'Profile updated.' });
+    const { interestCategoryIds, ...changes } = parseOrThrow(profileUpdateSchema, req.body);
+    const user = await withTransaction(async (client) => {
+      const run = client.query.bind(client);
+      const currentUser = Object.keys(changes).length > 0
+        ? await updateProfile(req.user.id, changes, run)
+        : await getPublicUserById(req.user.id, run);
+      if (interestCategoryIds !== undefined) {
+        await replaceUserInterests(req.user.id, interestCategoryIds, run);
+      }
+      return currentUser;
+    });
+    res.json({
+      user,
+      ...(interestCategoryIds !== undefined ? { interestCategoryIds } : {}),
+      message: 'Profile updated.',
+    });
   });
 
   router.post('/password', limiters.passwordChange, async (req, res) => {

@@ -68,6 +68,11 @@ export const profileUpdateSchema = z
     fullName: fullNameField.optional(),
     email: emailField.optional(),
     phone: phoneField.optional(),
+    interestCategoryIds: z
+      .array(z.string().trim().min(1).max(10))
+      .max(100, 'Select no more than 100 interests.')
+      .refine((ids) => new Set(ids).size === ids.length, 'Remove duplicate interests.')
+      .optional(),
   })
   .strict()
   .refine((d) => Object.keys(d).length > 0, { message: 'Provide at least one field to update.' });

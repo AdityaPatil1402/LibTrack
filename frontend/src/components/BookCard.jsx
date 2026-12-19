@@ -13,7 +13,9 @@ export function AvailabilityBadge({ availableCopies, totalCopies, compact = fals
 export default function BookCard({ book, onOpen }) {
   return (
     <button type="button" className="book-card" onClick={() => onOpen(book)} aria-label={`Quick view: ${book.title} by ${book.author}`}>
-      <BookCover book={book} />
+      <div className="book-cover-frame">
+        <BookCover book={book} />
+      </div>
       <div className="book-card-body">
         <h3 title={book.title}>{book.title}</h3>
         <p className="book-author">{book.author}</p>

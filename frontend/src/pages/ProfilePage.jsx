@@ -1,15 +1,18 @@
 import { ROLE_LABEL } from '../lib/roles.js';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { api, describeError } from '../api.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { Banner, Button, Field } from '../components/ui.jsx';
+import { useApi } from '../hooks/useApi.js';
+
+const sameIds = (left, right) => left.length === right.length && left.every((id) => right.includes(id));
 
 export default function ProfilePage() {
   return (
     <>
       <div className="page-head">
         <h1>Profile</h1>
-        <p>Manage your contact details and password.</p>
+        <p>Manage your contact details, favorite interests and password.</p>
       </div>
       <div className="stack">
         <DetailsCard />
@@ -21,11 +24,20 @@ export default function ProfilePage() {
 
 function DetailsCard() {
   const { user, setUser } = useAuth();
+  const interests = useApi((signal) => api.profileInterests(signal), []);
   const [values, setValues] = useState({ fullName: user.fullName, email: user.email, phone: user.phone ?? '' });
+  const [selectedInterestIds, setSelectedInterestIds] = useState([]);
+  const [savedInterestIds, setSavedInterestIds] = useState([]);
   const [errors, setErrors] = useState({});
   const [formError, setFormError] = useState('');
   const [saved, setSaved] = useState('');
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!interests.data) return;
+    setSelectedInterestIds(interests.data.selectedCategoryIds);
+    setSavedInterestIds(interests.data.selectedCategoryIds);
+  }, [interests.data]);
 
   const set = (name) => (value) => {
     setValues((current) => ({ ...current, [name]: value }));
@@ -34,17 +46,35 @@ function DetailsCard() {
   };
 
   const unchanged =
-    values.fullName === user.fullName && values.email === user.email && values.phone === (user.phone ?? '');
+    values.fullName === user.fullName &&
+    values.email === user.email &&
+    values.phone === (user.phone ?? '') &&
+    (!interests.data || sameIds(selectedInterestIds, savedInterestIds));
+
+  function toggleInterest(categoryId) {
+    setSelectedInterestIds((current) => current.includes(categoryId)
+      ? current.filter((id) => id !== categoryId)
+      : [...current, categoryId]);
+    setSaved('');
+  }
 
   async function onSubmit(event) {
     event.preventDefault();
     setFormError('');
     setSaved('');
+    if (interests.loading) return;
     setBusy(true);
     try {
-      const data = await api.updateProfile(values);
+      const payload = interests.data
+        ? { ...values, interestCategoryIds: selectedInterestIds }
+        : values;
+      const data = await api.updateProfile(payload);
       setUser(data.user);
       setValues({ fullName: data.user.fullName, email: data.user.email, phone: data.user.phone ?? '' });
+      if (Array.isArray(data.interestCategoryIds)) {
+        setSelectedInterestIds(data.interestCategoryIds);
+        setSavedInterestIds(data.interestCategoryIds);
+      }
       setErrors({});
       setSaved(data.message);
     } catch (err) {
@@ -77,7 +107,41 @@ function DetailsCard() {
           <Field label="Email" name="profile-email" type="email" value={values.email} onChange={set('email')} error={errors.email} autoComplete="email" />
           <Field label="Phone number" name="profile-phone" type="tel" inputMode="tel" value={values.phone} onChange={set('phone')} error={errors.phone} autoComplete="tel" />
         </div>
-        <Button type="submit" busy={busy} disabled={unchanged}>
+
+        {interests.error ? (
+          <div className="interest-load-error">
+            <Banner>Could not load categories: {interests.error.message}</Banner>
+            <button type="button" className="link-btn" onClick={interests.reload}>Try again</button>
+          </div>
+        ) : (
+          <fieldset className="interest-picker" disabled={busy || interests.loading}>
+            <legend>Favorite interests</legend>
+            <p className="muted small">Choose categories you enjoy. Recommendations will use your selections.</p>
+            {interests.loading ? (
+              <p className="muted small" role="status">Loading categories...</p>
+            ) : interests.data.categories.length === 0 ? (
+              <p className="muted small">No categories are available yet.</p>
+            ) : (
+              <div className="interest-grid">
+                {interests.data.categories.map((category) => {
+                  const checked = selectedInterestIds.includes(category.id);
+                  return (
+                    <label className={`interest-option${checked ? ' is-selected' : ''}`} key={category.id}>
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() => toggleInterest(category.id)}
+                      />
+                      <span>{category.name}</span>
+                    </label>
+                  );
+                })}
+              </div>
+            )}
+          </fieldset>
+        )}
+
+        <Button type="submit" busy={busy} disabled={unchanged || interests.loading}>
           {busy ? 'Saving...' : 'Save changes'}
         </Button>
       </form>

@@ -86,6 +86,7 @@ export const api = {
   me: () => request('GET', '/api/auth/me'),
   heartbeat: () => request('POST', '/api/auth/heartbeat'),
   updateProfile: (values) => request('PATCH', '/api/profile', values),
+  profileInterests: (signal) => request('GET', '/api/profile/interests', undefined, signal),
   changePassword: (values) => request('POST', '/api/profile/password', values),
 
   // Catalogue and dashboard (read-only)
