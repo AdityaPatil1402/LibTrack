@@ -9,11 +9,21 @@ import { Book } from './models/Book.js';
  * Example: createRecommendationDataStructures(dataset).userInterestSet.has('CA000001')
  */
 export function createRecommendationDataStructures(dataset) {
+  const recommendationBooks = dataset.recommendationCandidates.map((book) => new Book(book));
+  const publicationYears = recommendationBooks
+    .map((book) => book.publicationYear)
+    .filter(Number.isFinite);
+
   return {
     hasInterests: dataset.interestCategoryIds.length > 0,
     userInterestSet: new Set(dataset.interestCategoryIds),
-    recommendationBooks: dataset.recommendationCandidates.map((book) => new Book(book)),
+    recommendationBooks,
     exploreBooks: dataset.exploreCandidates.map((book) => new Book(book)),
     newlyAddedBooks: dataset.newlyAddedCandidates.map((book) => new Book(book)),
+    scoreNormalization: {
+      maxAvailableCopies: Math.max(0, ...recommendationBooks.map((book) => book.availableCopies)),
+      minPublicationYear: publicationYears.length > 0 ? Math.min(...publicationYears) : null,
+      maxPublicationYear: publicationYears.length > 0 ? Math.max(...publicationYears) : null,
+    },
   };
 }

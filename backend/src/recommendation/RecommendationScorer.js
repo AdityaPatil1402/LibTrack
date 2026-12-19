@@ -1,60 +1,62 @@
-import { getCurrentYear, RECOMMENDATION_CONFIG } from './RecommendationConfig.js';
+import { RECOMMENDATION_CONFIG } from './RecommendationConfig.js';
 
 /**
- * Scores a book according to overlap with the user's selected categories.
+ * Scores a book by the fraction of the user's selected categories it matches.
  *
  * Input: Book and Set of user-interest category IDs
- * Output: Configured interest score when any category matches, otherwise zero
+ * Output: Percentage match multiplied by the configured interest weight
  * Complexity: O(C), where C is the book's category count
- * Example: calculateInterestScore(book, new Set(['CA000001'])) -> 50
+ * Example: two matches among three selected interests -> 40
  */
 export function calculateInterestScore(book, userInterestSet) {
-  return book.categoryIds.some((categoryId) => userInterestSet.has(categoryId))
-    ? RECOMMENDATION_CONFIG.interestScore
-    : 0;
+  if (userInterestSet.size === 0) return 0;
+  const matchCount = book.categoryIds.filter((categoryId) => userInterestSet.has(categoryId)).length;
+  return Number(((matchCount / userInterestSet.size) * RECOMMENDATION_CONFIG.scoreScale * RECOMMENDATION_CONFIG.interestWeight).toFixed(2));
 }
 
 /**
- * Rewards books that currently have copies available to borrow.
+ * Normalizes available copies against the maximum among recommendation candidates.
  *
- * Input: Book
- * Output: Configured availability score or zero
+ * Input: Book and maximum available-copy count for this candidate set
+ * Output: Normalized availability percentage multiplied by its configured weight
  * Complexity: O(1)
- * Example: calculateAvailabilityScore({ availableCopies: 2 }) -> 20
+ * Example: five available out of a maximum of ten -> 12.5
  */
-export function calculateAvailabilityScore(book) {
-  return book.availableCopies > 0 ? RECOMMENDATION_CONFIG.availabilityScore : 0;
+export function calculateAvailabilityScore(book, maxAvailableCopies) {
+  if (maxAvailableCopies <= 0) return 0;
+  const availableCopies = Math.min(book.availableCopies, maxAvailableCopies);
+  return Number(((availableCopies / maxAvailableCopies) * RECOMMENDATION_CONFIG.scoreScale * RECOMMENDATION_CONFIG.availabilityWeight).toFixed(2));
 }
 
 /**
- * Scores publication recency with a linear decay to the configured age limit.
+ * Normalizes a publication year between the oldest and newest candidate years.
  *
- * Input: Book with publicationYear
- * Output: Integer score between zero and the configured maximum
+ * Input: Book, minimum candidate publication year, and maximum candidate publication year
+ * Output: Normalized publication-year percentage multiplied by its configured weight
  * Complexity: O(1)
- * Example: calculatePublicationScore({ publicationYear: getCurrentYear() }) -> 30
+ * Example: year 2024 in a 2020-2025 range -> 12
  */
-export function calculatePublicationScore(book) {
-  if (!Number.isFinite(book.publicationYear)) return 0;
-  const ageYears = Math.max(0, getCurrentYear() - book.publicationYear);
-  const remainingLifetime = Math.max(0, RECOMMENDATION_CONFIG.publicationScoreAgeLimitYears - ageYears);
-  return Math.round(
-    RECOMMENDATION_CONFIG.maximumPublicationScore *
-      remainingLifetime /
-      RECOMMENDATION_CONFIG.publicationScoreAgeLimitYears
-  );
+export function calculatePublicationScore(book, minPublicationYear, maxPublicationYear) {
+  if (!Number.isFinite(book.publicationYear) || !Number.isFinite(minPublicationYear) || !Number.isFinite(maxPublicationYear)) return 0;
+  if (maxPublicationYear === minPublicationYear) {
+    return Number((RECOMMENDATION_CONFIG.scoreScale * RECOMMENDATION_CONFIG.publicationYearWeight).toFixed(2));
+  }
+  const yearRange = maxPublicationYear - minPublicationYear;
+  const normalizedYear = (book.publicationYear - minPublicationYear) / yearRange;
+  return Number((normalizedYear * RECOMMENDATION_CONFIG.scoreScale * RECOMMENDATION_CONFIG.publicationYearWeight).toFixed(2));
 }
 
 /**
  * Combines interest, availability, and publication recency scores for one book.
  *
- * Input: Book and Set of user-interest category IDs
- * Output: Final numeric recommendation score
+ * Input: Book, user-interest Set, and candidate-set normalization values
+ * Output: Final recommendation score rounded to the nearest whole number
  * Complexity: O(C), where C is the book's category count
- * Example: calculateFinalRecommendationScore(book, interests) -> 85
+ * Example: calculateFinalRecommendationScore(book, interests, ranges) -> 65
  */
-export function calculateFinalRecommendationScore(book, userInterestSet) {
-  return calculateInterestScore(book, userInterestSet) +
-    calculateAvailabilityScore(book) +
-    calculatePublicationScore(book);
+export function calculateFinalRecommendationScore(book, userInterestSet, normalization) {
+  const weightedScore = calculateInterestScore(book, userInterestSet) +
+    calculateAvailabilityScore(book, normalization.maxAvailableCopies) +
+    calculatePublicationScore(book, normalization.minPublicationYear, normalization.maxPublicationYear);
+  return Math.round(weightedScore);
 }

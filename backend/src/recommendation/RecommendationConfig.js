@@ -1,8 +1,8 @@
 export const RECOMMENDATION_CONFIG = Object.freeze({
-  interestScore: 50,
-  availabilityScore: 20,
-  maximumPublicationScore: 30,
-  publicationScoreAgeLimitYears: 30,
+  scoreScale: 100,
+  interestWeight: 0.6,
+  availabilityWeight: 0.25,
+  publicationYearWeight: 0.15,
   topRecommendationCount: 10,
   exploreBookCount: 5,
   newlyAddedBookCount: 5,

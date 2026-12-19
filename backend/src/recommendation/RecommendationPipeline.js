@@ -66,9 +66,9 @@ export async function fetchCandidateDataset(userId) {
  * Complexity: O(N * C), where C is average categories per book
  * Example: calculateRecommendationScores(books, interests)[0].score -> 85
  */
-export function calculateRecommendationScores(books, userInterestSet) {
+export function calculateRecommendationScores(books, userInterestSet, normalization) {
   for (const book of books) {
-    book.score = calculateFinalRecommendationScore(book, userInterestSet);
+    book.score = calculateFinalRecommendationScore(book, userInterestSet, normalization);
   }
   return books;
 }
@@ -137,7 +137,11 @@ export async function executeRecommendationPipeline(request) {
   const preprocessedDataset = await runStage('Dataset Preprocessing', () => preprocessRecommendationDataset(validatedDataset));
   const dataStructures = await runStage('Data Structure Creation', () => createRecommendationDataStructures(preprocessedDataset));
   const scoredBooks = await runStage('Score Calculation', () =>
-    calculateRecommendationScores(dataStructures.recommendationBooks, dataStructures.userInterestSet)
+    calculateRecommendationScores(
+      dataStructures.recommendationBooks,
+      dataStructures.userInterestSet,
+      dataStructures.scoreNormalization
+    )
   );
   const sortedBooks = await runStage('Sorting', () => sortBooksByRecommendationScore(scoredBooks));
   const rankedBooks = await runStage('Rank Assignment', () => assignRanks(sortedBooks));
