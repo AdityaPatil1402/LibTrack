@@ -19,6 +19,12 @@ export function errorHandler(err, _req, res, next) {
   }
 
   // Anything unexpected: log details on the server, reveal nothing to the client.
-  console.error(err);
+  if (['23505','40P01','40001','55P03','P0001'].includes(err.code)) {
+    return res.status(409).json({error:'The record conflicts with the current library state. Refresh and try again.',code:'CONFLICT'});
+  }
+  if (['23503','23514','22001','22007','22008'].includes(err.code)) {
+    return res.status(400).json({error:'Check the IDs, dates and field lengths.',code:'INVALID_RECORD'});
+  }
+  console.error('Request failed',err.code ?? err.name);
   res.status(500).json({ error: 'Something went wrong. Please try again.', code: 'INTERNAL' });
 }

@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
@@ -21,6 +22,7 @@ export function createApp(options = {}) {
   const limiters = createRateLimiters(options.rateLimits);
 
   app.disable('x-powered-by');
+  if (process.env.TRUST_PROXY_HOPS === '1') app.set('trust proxy', 1);
   app.use(helmet());
   app.use(cors({ origin: env.clientOrigins, credentials: true }));
   app.use(express.json({ limit: '100kb' }));
@@ -36,21 +38,8 @@ export function createApp(options = {}) {
   // Connectivity check used by the dev setup and by the frontend placeholder.
   app.get('/api/health', async (_req, res) => {
     try {
-      const { rows } = await query(
-        `SELECT current_database() AS database,
-                current_setting('server_version') AS server_version,
-                version() AS version`
-      );
-      res.json({
-        status: 'ok',
-        database: {
-          connected: true,
-          name: rows[0].database,
-          serverVersion: rows[0].server_version,
-          version: rows[0].version,
-        },
-        time: new Date().toISOString(),
-      });
+      await query('SELECT 1 FROM "LibTrack".libtrack_user LIMIT 1');
+      res.json({status:'ok',database:{connected:true}});
     } catch (err) {
       console.error('Health check failed:', err.message);
       res.status(503).json({ status: 'error', database: { connected: false } });
@@ -66,6 +55,11 @@ export function createApp(options = {}) {
   app.use('/api/admin', createAdminRouter());
 
   app.use('/api', notFound);
+  if (env.isProduction) {
+    const dist = fileURLToPath(new URL('../../frontend/dist/', import.meta.url));
+    app.use(express.static(dist));
+    app.get('/{*path}', (_req, res) => res.sendFile('index.html', {root:dist}));
+  }
   app.use(errorHandler);
 
   return app;

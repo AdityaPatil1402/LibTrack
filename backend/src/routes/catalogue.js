@@ -5,11 +5,11 @@ import { parseOrThrow } from '../utils/validation.js';
 import { authenticate, requirePermission } from '../middleware/auth.js';
 import { getBookDetails, getFilterOptions, getRecommendations, searchBooks } from '../services/catalogueService.js';
 
-const id = z.coerce.number().int().positive();
+const id = z.string().trim().min(1).max(10);
 
 const searchSchema = z.object({
   q: z.string().trim().max(100, 'Search text is too long.').optional(),
-  authorId: id.optional(),
+  authorId: z.string().trim().min(1).max(150).optional(),
   genreId: id.optional(),
   sort: z.enum(['title', 'author', 'recent'], { error: 'Sort must be title, author or recent.' }).default('title'),
   page: z.coerce.number().int().min(1).max(10000).default(1),
@@ -33,7 +33,7 @@ export function createCatalogueRouter() {
   });
 
   router.get('/recommendations', async (_req, res) => {
-    res.json(await getRecommendations());
+    res.json(await getRecommendations(_req.user.id));
   });
 
   router.get('/books/:id', async (req, res) => {

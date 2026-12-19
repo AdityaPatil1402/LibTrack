@@ -22,7 +22,7 @@ import {
   findForLogin,
   findSignupConflicts,
   getPublicUserById,
-  recordLogin,
+
 } from '../services/userService.js';
 import { authenticate } from '../middleware/auth.js';
 import { recordAuditSafe } from '../services/auditService.js';
@@ -73,15 +73,8 @@ export function createAuthRouter(limiters) {
       });
       throw new HttpError(401, 'Invalid username/email or password.', { code: 'INVALID_CREDENTIALS' });
     }
-    if (!found.is_active) {
-      await recordAuditSafe({ category: 'SECURITY', action: 'LOGIN_BLOCKED_DEACTIVATED', actorUserId: found.id, ip: req.ip });
-      throw new HttpError(403, 'This account has been deactivated. Please contact the library.', {
-        code: 'ACCOUNT_DEACTIVATED',
-      });
-    }
-
     const sessionId = await createSession(found.id, { userAgent: req.get('user-agent'), ip: req.ip });
-    await recordLogin(found.id);
+
     await recordAuditSafe({ category: 'SECURITY', action: 'LOGIN_SUCCESS', actorUserId: found.id, ip: req.ip });
 
     setSessionCookie(res, signSessionToken(sessionId, found.id));

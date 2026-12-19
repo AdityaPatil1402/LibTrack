@@ -1,225 +1,91 @@
 import { query } from '../db/pool.js';
 
-const BOOK_FIELDS = `
-  b.id, b.title, a.id AS author_id, a.name AS author, g.id AS genre_id, g.name AS genre,
-  b.isbn, b.cover_url, b.publication_year, b.is_archived`;
-
-const COPY_COUNTS = `
-  count(c.id) FILTER (WHERE c.status = 'AVAILABLE') AS available_copies,
-  count(c.id) AS total_copies`;
-
-const toCard = (row) => ({
-  id: row.id,
-  title: row.title,
-  author: row.author,
-  genre: row.genre,
-  isbn: row.isbn,
-  coverUrl: row.cover_url,
-  availableCopies: row.available_copies,
-  totalCopies: row.total_copies,
-  isAvailable: row.available_copies > 0,
+const fields = `b.book_id AS id, b.title, b.author, b.isbn,b.description,
+  b.publisher_name AS publisher, b.published_year AS publication_year, b.edition,
+  (SELECT min(c.category_name) FROM "LibTrack".book_category bc
+   JOIN "LibTrack".category c USING (category_id) WHERE bc.book_id = b.book_id) AS genre,
+  (SELECT min(c.category_id) FROM "LibTrack".book_category bc
+   JOIN "LibTrack".category c USING (category_id) WHERE bc.book_id = b.book_id) AS genre_id,
+  (SELECT count(*)::int FROM "LibTrack".inventory i WHERE i.book_id = b.book_id) AS total_copies,
+  (SELECT count(*)::int FROM "LibTrack".inventory i WHERE i.book_id = b.book_id AND i.current_status = 'Available') AS available_copies`;
+const card = r => ({
+  id: r.id, title: r.title, author: r.author, genre: r.genre, isbn: r.isbn,
+  coverUrl:null, availableCopies: r.available_copies, totalCopies: r.total_copies,
+  isAvailable: r.available_copies > 0
 });
-
-// Only these sort orders exist; the SQL text is never built from user input.
-const SORTS = {
-  title: 'lower(b.title), b.id',
-  author: 'lower(a.name), lower(b.title), b.id',
-  recent: 'b.created_at DESC, b.id DESC',
+const sorts = {
+  title: 'lower(b.title), b.book_id',
+  author: 'lower(b.author) NULLS LAST, lower(b.title), b.book_id',
+  recent: 'b.book_id DESC'
 };
+const escapeLike = s => s.replace(/[\\%_]/g, ch => '\\' + ch);
 
-const escapeLike = (value) => value.replace(/[\\%_]/g, (ch) => `\\${ch}`);
-
-/**
- * Normal catalogue search: non-archived titles that have at least one AVAILABLE physical copy.
- * Unavailable titles stay reachable through recommendations and book-detail links.
- */
-export async function searchBooks({ q, authorId, genreId, sort, page, pageSize }) {
+export async function searchBooks({ q, authorId, genreId, sort = 'title', page = 1, pageSize = 12 }) {
   const params = [];
-  const where = ['NOT b.is_archived'];
-
+  const where = ['TRUE'];
   if (q) {
-    params.push(`%${escapeLike(q)}%`);
-    where.push(`(b.title ILIKE $${params.length} OR b.isbn ILIKE $${params.length})`);
+    params.push('%' + escapeLike(q) + '%');
+    const p = '$' + params.length;
+    where.push(`(b.title ILIKE ${p} OR b.author ILIKE ${p} OR b.isbn ILIKE ${p})`);
   }
+  // The schema stores author names directly on books.
   if (authorId) {
     params.push(authorId);
-    where.push(`b.author_id = $${params.length}`);
+    where.push('b.author = $' + params.length);
   }
   if (genreId) {
     params.push(genreId);
-    where.push(`b.genre_id = $${params.length}`);
+    where.push(`EXISTS (SELECT 1 FROM "LibTrack".book_category bc WHERE bc.book_id = b.book_id AND bc.category_id = $${params.length})`);
   }
-  params.push(pageSize, (page - 1) * pageSize);
-
-  const { rows } = await query(
-    `SELECT ${BOOK_FIELDS}, ${COPY_COUNTS}, count(*) OVER () AS total_count
-       FROM books b
-       JOIN authors a ON a.id = b.author_id
-       JOIN genres g ON g.id = b.genre_id
-       LEFT JOIN book_copies c ON c.book_id = b.id
-      WHERE ${where.join(' AND ')}
-      GROUP BY b.id, a.id, g.id
-     HAVING count(c.id) FILTER (WHERE c.status = 'AVAILABLE') > 0
-      ORDER BY ${SORTS[sort]}
-      LIMIT $${params.length - 1} OFFSET $${params.length}`,
-    params
-  );
-
-  // total_count is repeated on every row; an empty last page has no rows to read it from.
-  let total = rows[0]?.total_count ?? 0;
-  if (rows.length === 0 && page > 1) {
-    const { rows: countRows } = await query(
-      `SELECT count(*) AS total FROM (
-         SELECT b.id FROM books b
-           JOIN book_copies c ON c.book_id = b.id AND c.status = 'AVAILABLE'
-          WHERE ${where.join(' AND ')}
-          GROUP BY b.id) t`,
-      params.slice(0, -2)
-    );
-    total = countRows[0].total;
-  }
-
-  return {
-    items: rows.map(toCard),
-    page,
-    pageSize,
-    total,
-    totalPages: Math.max(1, Math.ceil(total / pageSize)),
-  };
+  const clause = where.join(' AND ');
+  const count = await query(`SELECT count(*)::int AS n FROM "LibTrack".book b WHERE ${clause}`, params);
+  const rows = await query(`SELECT ${fields} FROM "LibTrack".book b WHERE ${clause}
+    ORDER BY ${sorts[sort] || sorts.title} LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
+    [...params, pageSize, (page - 1) * pageSize]);
+  const total = count.rows[0].n;
+  return { items: rows.rows.map(card), page, pageSize, total, totalPages: Math.max(1, Math.ceil(total / pageSize)) };
 }
 
-/** Authors and genres that currently have something to find in normal search. */
 export async function getFilterOptions() {
   const [genres, authors] = await Promise.all([
-    query(
-      `SELECT g.id, g.name, count(DISTINCT b.id) AS title_count
-         FROM genres g
-         JOIN books b ON b.genre_id = g.id AND NOT b.is_archived
-         JOIN book_copies c ON c.book_id = b.id AND c.status = 'AVAILABLE'
-        GROUP BY g.id ORDER BY g.name`
-    ),
-    query(
-      `SELECT a.id, a.name, count(DISTINCT b.id) AS title_count
-         FROM authors a
-         JOIN books b ON b.author_id = a.id AND NOT b.is_archived
-         JOIN book_copies c ON c.book_id = b.id AND c.status = 'AVAILABLE'
-        GROUP BY a.id ORDER BY a.name`
-    ),
+    query(`SELECT c.category_id AS id, c.category_name AS name, count(DISTINCT bc.book_id)::int AS title_count
+      FROM "LibTrack".category c JOIN "LibTrack".book_category bc USING(category_id)
+      JOIN "LibTrack".book b USING(book_id)
+      GROUP BY c.category_id, c.category_name ORDER BY c.category_name`),
+    query(`SELECT b.author AS id, b.author AS name, count(*)::int AS title_count FROM "LibTrack".book b
+      WHERE b.author IS NOT NULL
+      GROUP BY b.author ORDER BY b.author`)
   ]);
-  return {
-    genres: genres.rows.map((r) => ({ id: r.id, name: r.name, titleCount: r.title_count })),
-    authors: authors.rows.map((r) => ({ id: r.id, name: r.name, titleCount: r.title_count })),
-  };
+  const map = r => ({ id: r.id, name: r.name, titleCount: r.title_count });
+  return { genres: genres.rows.map(map), authors: authors.rows.map(map) };
 }
 
-/** Full details for one title, including physical-copy availability by status. */
 export async function getBookDetails(bookId) {
-  const { rows } = await query(
-    `SELECT ${BOOK_FIELDS}, b.description, b.publisher, b.edition, b.language, b.page_count,
-            b.created_at, b.archived_at
-       FROM books b
-       JOIN authors a ON a.id = b.author_id
-       JOIN genres g ON g.id = b.genre_id
-      WHERE b.id = $1`,
-    [bookId]
-  );
-  if (rows.length === 0) return null;
-  const row = rows[0];
-
-  const { rows: statusRows } = await query(
-    `SELECT status, count(*) AS n FROM book_copies WHERE book_id = $1 GROUP BY status`,
-    [bookId]
-  );
-  const byStatus = Object.fromEntries(statusRows.map((r) => [r.status, r.n]));
-  const totalCopies = statusRows.reduce((sum, r) => sum + r.n, 0);
-  const availableCopies = byStatus.AVAILABLE ?? 0;
-
-  // Reservation queue size, so the details page can say how many people are already waiting.
-  const { rows: waitRows } = await query(
-    `SELECT count(*) AS n FROM reservations WHERE book_id = $1 AND status = 'WAITING'`,
-    [bookId]
-  );
-
-  return {
-    id: row.id,
-    title: row.title,
-    author: row.author,
-    authorId: row.author_id,
-    genre: row.genre,
-    genreId: row.genre_id,
-    isbn: row.isbn,
-    description: row.description,
-    publisher: row.publisher,
-    publicationYear: row.publication_year,
-    language: row.language,
-    edition: row.edition,
-    pageCount: row.page_count,
-    coverUrl: row.cover_url,
-    isArchived: row.is_archived,
-    availability: {
-      availableCopies,
-      totalCopies,
-      isAvailable: availableCopies > 0 && !row.is_archived,
-      byStatus,
-      waitingReservations: waitRows[0].n,
-    },
-  };
+  const { rows } = await query(`SELECT ${fields} FROM "LibTrack".book b WHERE b.book_id = $1`, [bookId]);
+  if (!rows.length) return null;
+  const r = rows[0];
+  const statuses = await query(`SELECT current_status, count(*)::int AS n FROM "LibTrack".inventory WHERE book_id = $1 GROUP BY current_status`, [bookId]);
+  const labels = { Available: 'AVAILABLE', Issued: 'ISSUED', 'On Hold': 'ON_HOLD', Damaged: 'DAMAGED', Lost: 'LOST' };
+  const byStatus = Object.fromEntries(statuses.rows.map(x => [labels[x.current_status], x.n]));
+  const waiting = await query(`SELECT count(*)::int AS n FROM "LibTrack".libtrack_request WHERE book_id = $1 AND status = 'Pending'`, [bookId]);
+  return { ...card(r), authorId: r.author, genreId: r.genre_id, description: r.description,
+    publisher: r.publisher, publicationYear: r.publication_year, edition: r.edition,
+    
+    availability: { availableCopies: r.available_copies, totalCopies: r.total_copies,
+      isAvailable: r.available_copies > 0, byStatus, waitingReservations: waiting.rows[0].n } };
 }
 
-// How many titles go into each recommendation section (they add up to 20 and never overlap).
-const SECTION_QUOTAS = [
-  { key: 'featured', label: 'Featured', size: 6 },
-  { key: 'popular', label: 'Popular right now', size: 5 },
-  { key: 'recent', label: 'Recently added', size: 5 },
-];
-const RECOMMENDATION_COUNT = 20;
-
-/**
- * Exactly 20 recommendations when at least 20 eligible titles exist (otherwise every eligible
- * title), with no duplicates. Eligible = not archived. Built from real catalogue data:
- * curated flag, number of issues ever made, and date added.
- */
-export async function getRecommendations() {
-  const { rows } = await query(
-    `SELECT ${BOOK_FIELDS}, ${COPY_COUNTS}, b.is_curated, b.created_at,
-            (SELECT count(*) FROM issues i WHERE i.book_id = b.id) AS issue_count
-       FROM books b
-       JOIN authors a ON a.id = b.author_id
-       JOIN genres g ON g.id = b.genre_id
-       LEFT JOIN book_copies c ON c.book_id = b.id
-      WHERE NOT b.is_archived
-      GROUP BY b.id, a.id, g.id`
-  );
-
-  const byTitle = (x, y) => x.title.localeCompare(y.title) || x.id - y.id;
-  const curated = rows.filter((r) => r.is_curated).sort(byTitle);
-  const popular = [...rows].sort((x, y) => y.issue_count - x.issue_count || byTitle(x, y));
-  const recent = [...rows].sort((x, y) => y.created_at - x.created_at || byTitle(x, y));
-
-  const used = new Set();
-  const sections = [];
-  const take = (pool, size) => {
-    const picked = [];
-    for (const row of pool) {
-      if (picked.length === size) break;
-      if (used.has(row.id)) continue;
-      used.add(row.id);
-      picked.push(toCard(row));
-    }
-    return picked;
-  };
-
-  const pools = { featured: curated, popular, recent };
-  for (const { key, label, size } of SECTION_QUOTAS) {
-    sections.push({ key, label, items: take(pools[key], size) });
-  }
-
-  // Fill any shortfall (small catalogues, or a section that ran out) with other curated titles,
-  // then the rest alphabetically, until we reach 20 or run out of eligible titles.
-  const missing = Math.min(RECOMMENDATION_COUNT, rows.length) - used.size;
-  const more = missing > 0 ? take([...curated, ...[...rows].sort(byTitle)], missing) : [];
-  sections.push({ key: 'more', label: 'More to explore', items: more });
-
-  const visible = sections.filter((s) => s.items.length > 0);
-  return { total: used.size, sections: visible };
+export async function getRecommendations(userId) {
+  const { rows } = await query(`SELECT ${fields},
+    (SELECT count(*)::int FROM "LibTrack".libtrack_transaction t
+      JOIN "LibTrack".inventory i USING(inventory_id)
+      WHERE i.book_id = b.book_id AND t.transaction_type = 'Issue') AS issues
+    FROM "LibTrack".book b ORDER BY EXISTS (
+      SELECT 1 FROM "LibTrack".book_category bc JOIN "LibTrack".user_interest ui USING(category_id)
+      WHERE ui.user_id=$1 AND bc.book_id=b.book_id) DESC,issues DESC,b.title,b.book_id LIMIT 20`,[userId]);
+  const sections = [
+    { key: 'popular', label: 'Recommended for you', items: rows.slice(0, 5).map(card) },
+    { key: 'more', label: 'More to explore', items: rows.slice(5).map(card) }
+  ].filter(s => s.items.length);
+  return { total: rows.length, sections };
 }

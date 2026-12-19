@@ -9,21 +9,19 @@ export const toPublicUser = (row) => ({
   email: row.email,
   phone: row.phone,
   role: row.role,
-  createdAt: row.created_at,
+
 });
 
-const PUBLIC_COLUMNS = `u.id, u.full_name, u.username, u.email, u.phone, u.created_at, r.name AS role`;
+const PUBLIC_COLUMNS = `u.user_id AS id,u.name AS full_name,u.username,u.email,u.phone,upper(r.role_name) AS role`;
 
 // Translate PostgreSQL unique violations into friendly field errors.
 function rethrowUniqueViolation(err) {
   if (err?.code === '23505') {
     if (err.constraint === 'users_username_lower_uq') {
-      throw new HttpError(409, 'This username is already taken.', {
-        code: 'DUPLICATE',
-        fieldErrors: { username: 'This username is already taken.' },
-      });
+      const message = 'This username is already taken.';
+      throw new HttpError(409,message,{code:'DUPLICATE',fieldErrors:{username:message}});
     }
-    if (err.constraint === 'users_email_lower_uq') {
+    if (['users_email_lower_uq','libtrack_user_email_key'].includes(err.constraint)) {
       throw new HttpError(409, 'An account with this email already exists.', {
         code: 'DUPLICATE',
         fieldErrors: { email: 'An account with this email already exists.' },
@@ -37,8 +35,8 @@ function rethrowUniqueViolation(err) {
 export async function findForLogin(identifier, runner = query) {
   const needle = identifier.trim().toLowerCase();
   const { rows } = await runner(
-    `SELECT u.id, u.password_hash, u.is_active
-       FROM users u
+    `SELECT u.user_id AS id, u.password AS password_hash
+       FROM "LibTrack".libtrack_user u
       WHERE lower(u.username) = $1 OR lower(u.email) = $1
       LIMIT 1`,
     [needle]
@@ -48,52 +46,41 @@ export async function findForLogin(identifier, runner = query) {
 
 export async function getPublicUserById(userId, runner = query) {
   const { rows } = await runner(
-    `SELECT ${PUBLIC_COLUMNS} FROM users u JOIN roles r ON r.id = u.role_id WHERE u.id = $1`,
+    `SELECT ${PUBLIC_COLUMNS} FROM "LibTrack".libtrack_user u JOIN "LibTrack".role r ON r.role_id = u.role_id WHERE u.user_id = $1`,
     [userId]
   );
   return rows[0] ? toPublicUser(rows[0]) : null;
 }
 
-/** Reports which of username / email are already taken, so signup can show both problems at once. */
-export async function findSignupConflicts({ username, email }) {
-  const { rows } = await query(
-    `SELECT (lower(username) = $1) AS username_taken, (lower(email) = $2) AS email_taken
-       FROM users WHERE lower(username) = $1 OR lower(email) = $2`,
-    [username.toLowerCase(), email.toLowerCase()]
-  );
-  const fieldErrors = {};
-  if (rows.some((r) => r.username_taken)) fieldErrors.username = 'This username is already taken.';
-  if (rows.some((r) => r.email_taken)) fieldErrors.email = 'An account with this email already exists.';
-  return fieldErrors;
+export async function findSignupConflicts({username,email}) {
+  const {rows:[taken]} = await query(`
+    SELECT EXISTS(SELECT 1 FROM "LibTrack".libtrack_user WHERE lower(username)=lower($1)) AS username,
+           EXISTS(SELECT 1 FROM "LibTrack".libtrack_user WHERE lower(email)=lower($2)) AS email`,
+    [username,email]);
+  const errors = {};
+  if (taken.username) errors.username = 'This username is already taken.';
+  if (taken.email) errors.email = 'An account with this email already exists.';
+  return errors;
 }
 
-export async function createUser({ fullName, username, email, phone, passwordHash }) {
+export async function createUser({fullName,email,phone,passwordHash,username}) {
   try {
-    const { rows } = await query(
-      `INSERT INTO users (full_name, username, email, phone, password_hash, role_id)
-       VALUES ($1, $2, $3, $4, $5, (SELECT id FROM roles WHERE name = 'STUDENT'))
-       RETURNING id`,
-      [fullName, username, email, phone, passwordHash]
-    );
-    return getPublicUserById(rows[0].id);
-  } catch (err) {
-    return rethrowUniqueViolation(err);
-  }
-}
-
-export async function recordLogin(userId) {
-  await query('UPDATE users SET last_login_at = now() WHERE id = $1', [userId]);
+    const {rows}=await query(`INSERT INTO "LibTrack".libtrack_user(name,email,phone,password,role_id,joining_year,username)
+      VALUES ($1,$2,$3,$4,(SELECT role_id FROM "LibTrack".role WHERE role_name='Student'),extract(year from current_date),$5)
+      RETURNING user_id`,[fullName,email,phone,passwordHash,username]);
+    return getPublicUserById(rows[0].user_id);
+  } catch(err) { rethrowUniqueViolation(err); }
 }
 
 /** Updates only full name, email and phone. The username is permanent and is never touched here. */
 export async function updateProfile(userId, { fullName, email, phone }) {
   try {
     await query(
-      `UPDATE users
-          SET full_name = COALESCE($2, full_name),
+      `UPDATE "LibTrack".libtrack_user
+          SET name = COALESCE($2, name),
               email     = COALESCE($3, email),
               phone     = COALESCE($4, phone)
-        WHERE id = $1`,
+        WHERE user_id = $1`,
       [userId, fullName ?? null, email ?? null, phone ?? null]
     );
   } catch (err) {

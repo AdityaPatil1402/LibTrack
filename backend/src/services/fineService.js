@@ -30,44 +30,9 @@ export function calculateFine(daysUntilDue, ratePerDayInr) {
   return { overdueDays, amount: fineAmountFor(overdueDays, ratePerDayInr) };
 }
 
-/** Sum of a member's finalised fines, net of adjustments. */
 export async function getFinalizedFineTotal(db, userId) {
   const { rows } = await db.query(
-    `SELECT coalesce(sum(f.amount_inr + coalesce(adj.total, 0)), 0) AS total
-       FROM fines f
-       LEFT JOIN LATERAL (
-         SELECT sum(amount_delta_inr) AS total FROM fine_adjustments WHERE fine_id = f.id
-       ) adj ON TRUE
-      WHERE f.user_id = $1 AND f.status = 'FINALIZED'`,
-    [userId]
-  );
+    `SELECT coalesce(sum(fine_amount),0) AS total FROM "LibTrack".libtrack_transaction
+     WHERE transaction_type IN ('Return','Loss') AND user_id=$1`, [userId]);
   return Number(rows[0].total);
-}
-
-/**
- * Writes the final fine for an issue that is closing now. Must run inside the closing transaction.
- * Does nothing (and returns amount 0) when there are no overdue days, so on-time returns leave no fine row.
- * Throws if the issue already has a finalised fine: a fine is finalised exactly once.
- */
-export async function finalizeFine(client, { issueId, userId, overdueDays, ratePerDayInr, throughDate }) {
-  if (overdueDays <= 0) return { overdueDays: 0, amount: 0 };
-  const amount = fineAmountFor(overdueDays, ratePerDayInr);
-
-  // An ACCRUING row (if one ever exists) is promoted to FINALIZED; a FINALIZED row is never touched.
-  const { rows } = await client.query(
-    `INSERT INTO fines (issue_id, user_id, rate_per_day_inr, overdue_days, amount_inr, status, calculated_through, finalized_at)
-     VALUES ($1, $2, $3, $4, $5, 'FINALIZED', $6, now())
-     ON CONFLICT (issue_id) DO UPDATE
-        SET rate_per_day_inr = EXCLUDED.rate_per_day_inr,
-            overdue_days = EXCLUDED.overdue_days,
-            amount_inr = EXCLUDED.amount_inr,
-            status = 'FINALIZED',
-            calculated_through = EXCLUDED.calculated_through,
-            finalized_at = now()
-      WHERE fines.status = 'ACCRUING'
-     RETURNING id`,
-    [issueId, userId, ratePerDayInr, overdueDays, amount, throughDate]
-  );
-  if (rows.length === 0) throw new Error(`Fine for issue ${issueId} was already finalized`);
-  return { overdueDays, amount, fineId: rows[0].id };
 }

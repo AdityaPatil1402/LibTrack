@@ -5,7 +5,7 @@ import { useDebouncedValue } from '../../hooks/useDebouncedValue.js';
 import { formatDateTime, titleCase } from '../../lib/format.js';
 import { DataState, Pager, SearchBox } from '../../components/staff.jsx';
 
-const CAT_BADGE = { SECURITY: 'badge-bad', USER_ADMIN: 'badge-info', CATALOGUE: 'badge-good', SYSTEM: 'badge-warn' };
+const CAT_BADGE = { CIRCULATION:'badge-info', REQUEST:'badge-good', NOTIFICATION:'badge-warn' };
 const badgeFor = (a) => (/FAILED|DENIED|BLOCKED|DEACTIVATED/.test(a.action) ? 'badge-bad' : a.action === 'LOGIN_SUCCESS' ? 'badge-good' : CAT_BADGE[a.category]);
 const detailText = (d) => (d ? Object.entries(d).filter(([, v]) => v !== null && typeof v !== 'object').map(([k, v]) => `${k}: ${v}`).join(' · ') : '');
 
@@ -16,7 +16,7 @@ export function AuditSummary({ entries, timezone }) {
     <ul className="timeline">
       {entries.map((a) => (
         <li key={a.id}><div className="when">{formatDateTime(a.occurredAt, timezone)}</div>
-          <div className="what"><span className={`badge ${badgeFor(a)}`}>{titleCase(a.action)}</span>{a.actorName && <span className="muted small">by {a.actorName}</span>}</div>
+          <div className="what"><span className={`badge ${badgeFor(a)}`}>{titleCase(a.action)}</span>{a.actorName && <span className="muted small">· {a.actorName}</span>}</div>
           <div className="why json-lite">{detailText(a.details)}</div></li>
       ))}
     </ul>
@@ -32,18 +32,18 @@ export default function AuditPage() {
   const { data, error, loading, reload } = useApi((s) => api.auditLog({ q: search, category, page, pageSize: 25 }, s), [search, category, page]);
   return (
     <div className="stack-lg">
-      <div className="page-head"><h1>Audit log</h1><p>Account changes, catalogue edits, settings and security events. Append-only: entries cannot be edited or deleted.</p></div>
+      <div className="page-head"><h1>Library activity</h1><p>Transactions, requests and notifications by record date. Statuses show the latest saved value.</p></div>
       <div className="toolbar">
-        <SearchBox value={q} onChange={setQ} placeholder="Search actor, action or details" />
+        <SearchBox value={q} onChange={setQ} placeholder="Search member, action or details" />
         <select value={category} onChange={(e) => setCategory(e.target.value)} aria-label="Filter by category">
-          <option value="">All categories</option><option value="SECURITY">Security events</option><option value="USER_ADMIN">User administration</option><option value="CATALOGUE">Catalogue</option><option value="SYSTEM">System settings</option>
+          <option value="">All categories</option><option value="CIRCULATION">Circulation</option><option value="REQUEST">Requests</option><option value="NOTIFICATION">Notifications</option>
         </select>
       </div>
       <DataState loading={loading} error={error} onRetry={reload} empty={data && data.entries.length === 0} emptyText="No entries match.">
         {data && (
           <>
             <div className="table-wrap"><table className="data-table">
-              <thead><tr><th>When</th><th>Category</th><th>Action</th><th>Actor</th><th>Details</th><th>IP</th></tr></thead>
+              <thead><tr><th>When</th><th>Category</th><th>Action</th><th>Related user</th><th>Details</th></tr></thead>
               <tbody>
                 {data.entries.map((a) => (
                   <tr key={a.id}>
@@ -51,7 +51,7 @@ export default function AuditPage() {
                     <td><span className={`badge ${CAT_BADGE[a.category]}`}>{titleCase(a.category)}</span></td>
                     <td>{titleCase(a.action)}</td>
                     <td>{a.actorName ? <>{a.actorName}<div className="cell-sub">@{a.actorUsername}</div></> : <span className="muted">—</span>}</td>
-                    <td className="json-lite">{detailText(a.details)}</td><td className="mono cell-sub">{a.ip ?? '—'}</td>
+                    <td className="json-lite">{detailText(a.details)}</td>
                   </tr>
                 ))}
               </tbody>

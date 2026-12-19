@@ -1,10 +1,11 @@
+import { api } from '../api.js';
 import { useEffect, useRef, useState } from 'react';
 import { NavLink, Navigate, Outlet, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { FullScreenSpinner, Logo } from './ui.jsx';
 import { Icon } from './icons.jsx';
 import { initials } from '../lib/format.js';
-import { NAV, SEARCH_TARGET } from '../lib/roles.js';
+import { NAV, SEARCH_TARGET, ROLE_LABEL } from '../lib/roles.js';
 
 /** Only signed-in members get through; everyone else is sent to the login screen. */
 export function ProtectedRoute() {
@@ -95,6 +96,22 @@ function GlobalSearch() {
 
 function NotificationBell() {
   const { open, setOpen, ref } = usePopover();
+  const [items,setItems] = useState([]);
+  const [error,setError] = useState('');
+  useEffect(() => {
+    if (!open) return;
+    const controller = new AbortController();
+    setError('');
+    api.notifications(controller.signal).then(data => setItems(data.notifications))
+      .catch(err => { if (!controller.signal.aborted) setError(err.message); });
+    return () => controller.abort();
+  }, [open]);
+  async function read(id) {
+    try {
+      await api.markRead(id);
+      setItems(list => list.map(item => item.id === id ? {...item,status:'Read'} : item));
+    } catch (err) { setError(err.message); }
+  }
   return (
     <div className="popover-host" ref={ref}>
       <button type="button" className="icon-btn" onClick={() => setOpen(!open)} aria-label="Notifications" aria-expanded={open}>
@@ -103,10 +120,11 @@ function NotificationBell() {
       {open && (
         <div className="popover" role="dialog" aria-label="Notifications">
           <h3>Notifications</h3>
-          <p className="muted small">
-            The notification centre is built in Phase 7. Nothing is shown here yet, and no notifications are being
-            hidden from you.
-          </p>
+          <div style={{maxHeight:'50vh',overflowY:'auto'}}>
+            {error || (!items.length && 'No notifications.')}
+            {items.map(item => <p key={item.id}>{item.message} {item.status==='Sent' &&
+              <button onClick={() => read(item.id)}>Mark read</button>}</p>)}
+          </div>
         </div>
       )}
     </div>
@@ -128,7 +146,7 @@ function ProfileMenu() {
             <span className="avatar avatar-lg">{initials(user.fullName)}</span>
             <div>
               <strong>{user.fullName}</strong>
-              <p className="muted small">@{user.username}</p>
+              <p className="muted small">@{user.username} · {ROLE_LABEL[user.role]}</p>
             </div>
           </div>
           <button

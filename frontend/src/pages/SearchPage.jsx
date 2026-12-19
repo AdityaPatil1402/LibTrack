@@ -69,7 +69,7 @@ export default function SearchPage() {
     <div className="stack-lg">
       <div className="page-head">
         <h1>Search Books</h1>
-        <p>Titles with a copy available to borrow right now.</p>
+        <p>Browse all titles to borrow or reserve.</p>
       </div>
 
       <div className="filter-bar">

@@ -37,7 +37,7 @@ export function createProfileRouter(limiters) {
     const sessionId = await withTransaction(async (client) => {
       const run = (text, params) => client.query(text, params);
 
-      const { rows } = await client.query('SELECT password_hash FROM users WHERE id = $1 FOR UPDATE', [userId]);
+      const { rows } = await client.query('SELECT password AS password_hash FROM "LibTrack".libtrack_user WHERE user_id = $1 FOR UPDATE', [userId]);
       const currentHash = rows[0].password_hash;
 
       if (!(await verifyPassword(data.currentPassword, currentHash))) {
@@ -53,7 +53,7 @@ export function createProfileRouter(limiters) {
         });
       }
 
-      await client.query('UPDATE users SET password_hash = $2, password_changed_at = now() WHERE id = $1', [
+      await client.query('UPDATE "LibTrack".libtrack_user SET password = $2 WHERE user_id = $1', [
         userId,
         await hashPassword(data.newPassword),
       ]);

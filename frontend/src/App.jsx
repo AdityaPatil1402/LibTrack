@@ -27,7 +27,7 @@ import ProfilePage from './pages/ProfilePage.jsx';
 import SearchPage from './pages/SearchPage.jsx';
 import BookDetailsPage from './pages/BookDetailsPage.jsx';
 import IssueBookPage from './pages/IssueBookPage.jsx';
-import ComingSoonPage from './pages/ComingSoonPage.jsx';
+import ReservationsPage from './pages/ReservationsPage.jsx';
 import MyBooksPage from './pages/MyBooksPage.jsx';
 
 // There is deliberately no public landing page: visitors go straight to sign in.
@@ -47,26 +47,8 @@ export default function App() {
             <Route path="/books/:id" element={<BookDetailsPage />} />
             <Route path="/issue/:id" element={<IssueBookPage />} />
             <Route path="/my-books" element={<MyBooksPage />} />
-            <Route
-              path="/reservations"
-              element={
-                <ComingSoonPage
-                  title="Reservations"
-                  phase="Phase 6"
-                  description="Your reservations, queue positions and collection holds will appear here."
-                />
-              }
-            />
-            <Route
-              path="/reservation-history"
-              element={
-                <ComingSoonPage
-                  title="Reservation History"
-                  phase="Phase 6"
-                  description="Past reservations and how each one ended will appear here."
-                />
-              }
-            />
+            <Route path="/reservations" element={<ReservationsPage />} />
+            <Route path="/reservation-history" element={<ReservationsPage history/>} />
             <Route path="/profile" element={<ProfilePage />} />
 
             <Route element={<RoleRoute roles={['LIBRARIAN', 'ADMIN']} />}>

@@ -20,6 +20,9 @@ const toInt = (value, fallback) => {
 };
 
 const nodeEnv = process.env.NODE_ENV || 'development';
+if (nodeEnv === 'production' && process.env.DB_SSL !== 'true') {
+  throw new Error('Set DB_SSL=true before connecting in production.');
+}
 
 export const env = Object.freeze({
   nodeEnv,
@@ -40,7 +43,10 @@ export const env = Object.freeze({
     database: process.env.DB_NAME,
     user: process.env.DB_USER,
     password: process.env.DB_PASSWORD,
-    ssl: process.env.DB_SSL === 'true' ? { rejectUnauthorized: false } : false,
+    ssl: process.env.DB_SSL === 'true' ? {
+      rejectUnauthorized: nodeEnv === 'production' || Boolean(process.env.DB_CA_CERT),
+      ...(process.env.DB_CA_CERT && {ca: process.env.DB_CA_CERT.replace(/\\n/g, '\n')}),
+    } : false,
     max: toInt(process.env.DB_POOL_MAX, 10),
     idleTimeoutMillis: toInt(process.env.DB_POOL_IDLE_TIMEOUT_MS, 30000),
     connectionTimeoutMillis: toInt(process.env.DB_POOL_CONNECTION_TIMEOUT_MS, 5000),

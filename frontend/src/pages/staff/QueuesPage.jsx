@@ -11,7 +11,7 @@ export default function QueuesPage() {
         <h1>Reservation queues</h1>
         <p>Read-only view of waiting lists, first come first served.</p>
       </div>
-      <DataState loading={loading} error={error} onRetry={reload} empty={data && data.queues.length === 0} emptyText="No open reservations. Members can reserve once the reservation workflow is released.">
+      <DataState loading={loading} error={error} onRetry={reload} empty={data && data.queues.length === 0} emptyText="No open reservations.">
         {data && (
           <div className="stack-lg">
             {data.queues.map((qu) => (

@@ -7,7 +7,7 @@ import { useDebouncedValue } from '../../hooks/useDebouncedValue.js';
 import { formatDate, formatDateTime, titleCase, formatDay } from '../../lib/format.js';
 import { ActionDialog, DataState, EventBadge, Pager, SearchBox, StatusBadge, Tabs, stateChange, useFlash } from '../../components/staff.jsx';
 
-const STATUSES = ['AVAILABLE', 'ISSUED', 'ON_HOLD', 'UNDER_INSPECTION', 'DAMAGED', 'LOST', 'WITHDRAWN'];
+const STATUSES = ['AVAILABLE', 'ISSUED', 'ON_HOLD', 'DAMAGED', 'LOST'];
 
 export default function InventoryPage() {
   const { user } = useAuth();
@@ -28,18 +28,20 @@ export default function InventoryPage() {
 
   const titles = useApi((s) => (tab === 'titles' ? api.inventoryTitles({ q: search, page }, s) : Promise.resolve(null)), [tab, search, page]);
   const copies = useApi((s) => (tab === 'copies' ? api.inventoryCopies({ q: search, status, bookId, page }, s) : Promise.resolve(null)), [tab, search, status, bookId, page]);
-  const reload = () => { titles.reload(); copies.reload(); };
+  const summary = useApi(signal => api.inventorySummary(signal), []);
+  const reload = () => { titles.reload(); copies.reload(); summary.reload(); };
 
   return (
     <div className="stack-lg">
       <div className="page-head">
         <h1>Inventory</h1>
+        {summary.data && <p>{summary.data.totalCopies} copies in total · {summary.data.byStatus.AVAILABLE} available · {summary.data.byStatus.ISSUED} issued</p>}
         <p>{canWrite ? 'Titles and physical copies. Add copies, edit notes and manage status.' : 'Titles and physical copies (read-only for administrators).'}</p>
       </div>
       {flash}
       <Tabs value={tab} onChange={(t) => { setTab(t); if (t === 'titles') setBookId(null); }} tabs={[{ value: 'titles', label: 'Titles' }, { value: 'copies', label: bookId ? 'Copies (one title)' : 'All copies' }]} />
       <div className="toolbar">
-        <SearchBox value={q} onChange={setQ} placeholder={tab === 'titles' ? 'Search title, author, ISBN, prefix' : 'Search copy ID or title'} />
+        <SearchBox value={q} onChange={setQ} placeholder={tab === 'titles' ? 'Search title, author, ISBN, Book ID' : 'Search copy ID or title'} />
         {tab === 'copies' && (
           <select value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Filter by status">
             <option value="">All statuses</option>
@@ -54,14 +56,14 @@ export default function InventoryPage() {
           {titles.data && (
             <>
               <div className="table-wrap"><table className="data-table">
-                <thead><tr><th>Title</th><th>Prefix</th><th className="num">Total</th><th className="num">Available</th><th className="num">Issued</th><th className="num">Inspection</th><th className="num">Out of service</th><th /></tr></thead>
+                <thead><tr><th>Title</th><th>Book ID</th><th className="num">Total</th><th className="num">Available</th><th className="num">Issued</th><th className="num">On hold</th><th className="num">Out of service</th><th /></tr></thead>
                 <tbody>
                   {titles.data.titles.map((t) => (
                     <tr key={t.id}>
                       <td><div className="cell-title">{t.title} {t.isArchived && <span className="badge badge-muted">Archived</span>}</div><div className="cell-sub">{t.author} · {t.genre}</div></td>
-                      <td className="mono">{t.prefix}</td>
+                      <td className="mono">{t.id}</td>
                       <td className="num">{t.counts.total}</td><td className="num">{t.counts.available}</td><td className="num">{t.counts.issued}</td>
-                      <td className="num">{t.counts.underInspection}</td><td className="num">{t.counts.outOfService}</td>
+                      <td className="num">{t.counts.onHold}</td><td className="num">{t.counts.outOfService}</td>
                       <td className="actions">
                         <button type="button" className="btn btn-ghost btn-sm btn-auto" onClick={() => { setBookId(t.id); setQ(''); setTab('copies'); }}>View copies</button>
                         {canWrite && !t.isArchived && <button type="button" className="btn btn-primary btn-sm btn-auto" onClick={() => setAddFor(t)}>Add copy</button>}
@@ -81,14 +83,14 @@ export default function InventoryPage() {
           {copies.data && (
             <>
               <div className="table-wrap"><table className="data-table">
-                <thead><tr><th>Copy ID</th><th>Title</th><th>Status</th><th>Since</th><th>On loan to</th><th /></tr></thead>
+                <thead><tr><th>Copy ID</th><th>Title</th><th>Status</th><th>Location</th><th>On loan to</th><th /></tr></thead>
                 <tbody>
                   {copies.data.copies.map((c) => (
                     <tr key={c.id}>
                       <td className="mono">{c.copyCode}</td>
                       <td><div className="cell-title">{c.book.title}</div><div className="cell-sub">{c.book.author}</div></td>
                       <td><StatusBadge status={c.status} /></td>
-                      <td className="cell-sub">{formatDay(c.statusChangedAt)}</td>
+                      <td className="cell-sub">{c.location}</td>
                       <td className="cell-sub">{c.activeIssue ? `${c.activeIssue.memberName} · due ${formatDate(c.activeIssue.dueDate)}` : '—'}</td>
                       <td className="actions"><button type="button" className="btn btn-ghost btn-sm btn-auto" onClick={() => setCopyId(c.id)}>Details</button></td>
                     </tr>
@@ -103,15 +105,14 @@ export default function InventoryPage() {
 
       {addFor && (
         <ActionDialog
-          title={`Add a copy of “${addFor.title}”`} intro="The copy ID is generated automatically from the title's prefix."
+          title={`Add a copy of “${addFor.title}”`} intro="The copy ID is generated automatically by PostgreSQL."
           confirmLabel="Add copy" onCancel={() => setAddFor(null)}
           fields={[
-            { name: 'status', label: 'Starting status', type: 'select', options: [{ value: 'AVAILABLE', label: 'Available (ready to borrow)' }, { value: 'UNDER_INSPECTION', label: 'Under inspection' }] },
-            { name: 'conditionNotes', label: 'Condition notes (optional)', type: 'textarea' },
-            { name: 'acquiredOn', label: 'Acquired on (optional)', type: 'date' },
+            { name: 'status', label: 'Starting status', type: 'select', options: [{ value: 'AVAILABLE', label: 'Available (ready to borrow)' }] },
+            { name:'location', label:'Location (Shelf 01)' },
           ]}
           onSubmit={async (v) => {
-            const res = await api.addCopy({ bookId: addFor.id, status: v.status, conditionNotes: v.conditionNotes || undefined, acquiredOn: v.acquiredOn || undefined });
+            const res = await api.addCopy({ bookId: addFor.id, status: v.status, location:v.location || undefined });
             setAddFor(null); setFlashMessage(res.message); reload();
           }}
         />
@@ -121,7 +122,7 @@ export default function InventoryPage() {
   );
 }
 
-const MANUAL = { AVAILABLE: ['DAMAGED', 'LOST', 'WITHDRAWN', 'UNDER_INSPECTION'], UNDER_INSPECTION: ['WITHDRAWN'], DAMAGED: ['UNDER_INSPECTION', 'LOST', 'WITHDRAWN'], LOST: ['UNDER_INSPECTION', 'WITHDRAWN'], WITHDRAWN: ['UNDER_INSPECTION'] };
+const MANUAL = { AVAILABLE:['DAMAGED','LOST'], DAMAGED:['AVAILABLE','LOST'], LOST:['AVAILABLE','DAMAGED'] };
 
 function CopySheet({ copyId, canWrite, onClose, onChanged }) {
   const { data, error, loading, reload } = useApi((s) => api.inventoryCopy(copyId, s), [copyId]);
@@ -138,16 +139,14 @@ function CopySheet({ copyId, canWrite, onClose, onChanged }) {
               <h2><span className="mono">{c.copyCode}</span> <StatusBadge status={c.status} /></h2>
               <p className="muted">{c.book.title} · {c.book.author}</p>
               <dl className="kv">
-                <div><dt>Condition notes</dt><dd>{c.conditionNotes || '—'}</dd></div>
-                <div><dt>Acquired</dt><dd>{c.acquiredOn ? formatDate(c.acquiredOn) : '—'}</dd></div>
-                <div><dt>Status since</dt><dd>{formatDateTime(c.statusChangedAt)}</dd></div>
+                <div><dt>Location</dt><dd>{c.location}</dd></div>
                 {c.activeIssue && <div><dt>On loan to</dt><dd>{c.activeIssue.memberName} (@{c.activeIssue.memberUsername}), due {formatDate(c.activeIssue.dueDate)}</dd></div>}
               </dl>
               {canWrite && (
                 <div className="dialog-actions" style={{ justifyContent: 'flex-start' }}>
                   <button type="button" className="btn btn-ghost btn-sm btn-auto" onClick={() => setDialog('notes')}>Edit notes</button>
                   {targets.length > 0 && <button type="button" className="btn btn-primary btn-sm btn-auto" onClick={() => setDialog('status')}>Change status</button>}
-                  {c.status === 'UNDER_INSPECTION' && <span className="muted small">Use the Inspections page to record the inspection result.</span>}
+                  {c.status === 'DAMAGED' && <span className="muted small">Use the Inspections page to record the inspection result.</span>}
                   {c.status === 'ISSUED' && <span className="muted small">On loan: status changes through return or “Mark lost” in Circulation.</span>}
                 </div>
               )}
@@ -169,12 +168,12 @@ function CopySheet({ copyId, canWrite, onClose, onChanged }) {
           )}
         </DataState>
         {dialog === 'notes' && c && (
-          <ActionDialog title="Edit copy details" confirmLabel="Save" onCancel={() => setDialog(null)} initial={{ conditionNotes: c.conditionNotes ?? '', acquiredOn: c.acquiredOn?.slice(0, 10) ?? '' }}
-            fields={[{ name: 'conditionNotes', label: 'Condition notes', type: 'textarea' }, { name: 'acquiredOn', label: 'Acquired on', type: 'date' }]}
-            onSubmit={async (v) => { const body = { conditionNotes: v.conditionNotes }; if (v.acquiredOn) body.acquiredOn = v.acquiredOn; const r = await api.updateCopy(copyId, body); setDialog(null); onChanged(r.message); reload(); }} />
+          <ActionDialog title="Edit copy details" confirmLabel="Save" onCancel={() => setDialog(null)} initial={{ location:c.location ?? "" }}
+            fields={[{ name:'location', label:'Location (Shelf 01)', required:true }]} 
+            onSubmit={async (v) => { const body = { location:v.location }; const r = await api.updateCopy(copyId, body); setDialog(null); onChanged(r.message); reload(); }} />
         )}
         {dialog === 'status' && c && (
-          <ActionDialog title="Change copy status" intro="Recorded permanently in the transaction history. A copy returns to AVAILABLE only through an inspection." confirmLabel="Change status" onCancel={() => setDialog(null)}
+          <ActionDialog title="Change copy status" intro="Recorded permanently in the transaction history." confirmLabel="Change status" onCancel={() => setDialog(null)}
             fields={[{ name: 'status', label: 'New status', type: 'select', options: targets.map((s) => ({ value: s, label: titleCase(s) })) }, { name: 'reason', label: 'Reason', type: 'textarea', required: true }]}
             onSubmit={async (v) => { const r = await api.changeCopyStatus(copyId, v); setDialog(null); onChanged(r.message); reload(); }} />
         )}

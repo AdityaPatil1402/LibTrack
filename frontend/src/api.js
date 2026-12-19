@@ -112,39 +112,40 @@ export const api = {
   inspections: (signal) => request('GET', '/api/staff/inventory/inspections', undefined, signal),
   inspectCopy: (id, values) => request('POST', `/api/staff/inventory/inspections/${encodeURIComponent(id)}`, values),
   staffIssues: (params, signal) => request('GET', `/api/staff/circulation/issues?${new URLSearchParams(cleanParams(params))}`, undefined, signal),
+  walkIn: values => request('POST','/api/staff/circulation/walk-in',values),
+  staffReturn: id => request('POST','/api/staff/circulation/issues/'+encodeURIComponent(id)+'/return',{}),
   staffIssue: (id, signal) => request('GET', `/api/staff/circulation/issues/${encodeURIComponent(id)}`, undefined, signal),
   markLoanLost: (id, values) => request('POST', `/api/staff/circulation/issues/${encodeURIComponent(id)}/mark-lost`, values),
   staffFines: (params, signal) => request('GET', `/api/staff/circulation/fines?${new URLSearchParams(cleanParams(params))}`, undefined, signal),
-  adjustFine: (id, values) => request('POST', `/api/staff/circulation/fines/${encodeURIComponent(id)}/adjustments`, values),
-  reverseAdjustment: (fineId, adjustmentId, values) => request('POST', `/api/staff/circulation/fines/${encodeURIComponent(fineId)}/adjustments/${encodeURIComponent(adjustmentId)}/reverse`, values),
   reservationQueues: (signal) => request('GET', '/api/staff/circulation/reservations', undefined, signal),
   staffEvents: (params, signal) => request('GET', `/api/staff/circulation/events?${new URLSearchParams(cleanParams(params))}`, undefined, signal),
 
   // Admin users, catalogue and system
   adminUsers: (params, signal) => request('GET', `/api/admin/users?${new URLSearchParams(cleanParams(params))}`, undefined, signal),
   adminUser: (id, signal) => request('GET', `/api/admin/users/${encodeURIComponent(id)}`, undefined, signal),
-  setUserStatus: (id, values) => request('POST', `/api/admin/users/${encodeURIComponent(id)}/status`, values),
   setUserRole: (id, values) => request('POST', `/api/admin/users/${encodeURIComponent(id)}/role`, values),
   adminBooks: (params, signal) => request('GET', `/api/admin/catalogue/books?${new URLSearchParams(cleanParams(params))}`, undefined, signal),
   adminGenres: (signal) => request('GET', '/api/admin/catalogue/genres', undefined, signal),
   adminAuthors: (params, signal) => request('GET', `/api/admin/catalogue/authors?${new URLSearchParams(cleanParams(params))}`, undefined, signal),
   createBook: (values) => request('POST', '/api/admin/catalogue/books', values),
   updateBook: (id, values) => request('PATCH', `/api/admin/catalogue/books/${encodeURIComponent(id)}`, values),
-  archiveBook: (id, values) => request('POST', `/api/admin/catalogue/books/${encodeURIComponent(id)}/archive`, values),
   saveGenre: (id, name) => id
     ? request('PATCH', `/api/admin/catalogue/genres/${encodeURIComponent(id)}`, { name })
     : request('POST', '/api/admin/catalogue/genres', { name }),
-  saveAuthor: (id, name) => id
-    ? request('PATCH', `/api/admin/catalogue/authors/${encodeURIComponent(id)}`, { name })
-    : request('POST', '/api/admin/catalogue/authors', { name }),
+  saveAuthor: (id, name) => request('PATCH', '/api/admin/catalogue/authors/'+encodeURIComponent(id), { name }),
   settings: (signal) => request('GET', '/api/admin/settings', undefined, signal),
-  saveSettings: (values) => request('PATCH', '/api/admin/settings', values),
   auditLog: (params, signal) => request('GET', `/api/admin/audit?${new URLSearchParams(cleanParams(params))}`, undefined, signal),
   reports: (signal) => request('GET', '/api/admin/reports', undefined, signal),
 
   // Issuing and My Books
   issueEligibility: (bookId, signal) => request('GET', `/api/issues/eligibility?bookId=${encodeURIComponent(bookId)}`, undefined, signal),
   issueBook: (bookId) => request('POST', '/api/issues', { bookId }),
+  reservations: signal => request('GET','/api/issues/requests',undefined,signal),
+  reserve: bookId => request('POST','/api/issues/requests',{bookId}),
+  cancelReservation: id => request('POST','/api/issues/requests/'+encodeURIComponent(id)+'/cancel',{}),
+  notifications: signal => request('GET','/api/issues/notifications',undefined,signal),
+  markRead: id => request('POST','/api/issues/notifications/'+encodeURIComponent(id)+'/read',{}),
+  loanAction: (id,action) => request('POST','/api/issues/'+encodeURIComponent(id)+'/'+action,{}),
   myBooks: (signal) => request('GET', '/api/issues/mine', undefined, signal),
   book: (id, signal) => request('GET', `/api/catalogue/books/${encodeURIComponent(id)}`, undefined, signal),
 };

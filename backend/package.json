@@ -9,11 +9,6 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
-    "db:create": "node scripts/create-db.js",
-    "migrate": "node src/db/migrate.js up",
-    "migrate:status": "node src/db/migrate.js status",
-    "seed": "node src/db/seeds/index.js",
-    "db:verify": "node scripts/verify-db.js",
     "test": "node --test --test-concurrency=1"
   },
   "dependencies": {

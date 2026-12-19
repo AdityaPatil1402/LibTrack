@@ -19,10 +19,10 @@ export default function LibrarianDashboard() {
             <div className="stat-grid">
               <StatCard icon={Icon.Box} label="Total copies" value={data.inventory.totalCopies} note={`${inv.AVAILABLE} available`} to="/staff/inventory" />
               <StatCard icon={Icon.Books} label="Issued copies" value={inv.ISSUED} note={`${data.activeLoans} active loans`} to="/staff/circulation" />
-              <StatCard icon={Icon.Check} label="Awaiting inspection" value={data.awaitingInspection} note={data.awaitingInspection ? 'Returned copies to inspect' : 'Queue is clear'} tone={data.awaitingInspection ? 'warn' : undefined} to="/staff/inspections" />
+              <StatCard icon={Icon.Check} label="Awaiting inspection" value={data.awaitingInspection} note={data.awaitingInspection ? 'Damaged copies to inspect' : 'Queue is clear'} tone={data.awaitingInspection ? 'warn' : undefined} to="/staff/inspections" />
               <StatCard icon={Icon.Clock} label="Overdue issues" value={data.overdue.overdueLoans} note={data.overdue.overdueLoans ? `${data.overdue.membersWithOverdue} members · ${formatRupees(data.overdue.accruingFine)} accruing` : 'Nothing overdue'} tone={data.overdue.overdueLoans ? 'bad' : undefined} to="/staff/circulation?overdue=1" />
               <StatCard icon={Icon.Bookmark} label="Pending reservations" value={data.reservations.waiting + data.reservations.readyForCollection} note={`${data.reservations.readyForCollection} ready for collection`} to="/staff/reservations" />
-              <StatCard icon={Icon.Shield} label="Damaged and lost" value={inv.DAMAGED + inv.LOST} note={`${inv.DAMAGED} damaged · ${inv.LOST} lost · ${inv.WITHDRAWN} withdrawn`} tone={inv.DAMAGED + inv.LOST ? 'warn' : undefined} />
+              <StatCard icon={Icon.Shield} label="Damaged and lost" value={inv.DAMAGED + inv.LOST} note={`${inv.DAMAGED} damaged · ${inv.LOST} lost`} tone={inv.DAMAGED + inv.LOST ? 'warn' : undefined} />
             </div>
             <div className="dash-cols">
               <section className="panel">

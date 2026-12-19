@@ -15,6 +15,7 @@ export default function CirculationPage() {
   const [status, setStatus] = useState('');
   const [overdue, setOverdue] = useState(params.get('overdue') === '1');
   const [page, setPage] = useState(1);
+  const [walkIn,setWalkIn] = useState(false);
   const [issueId, setIssueId] = useState(null);
   const [flash, setFlash] = useFlash();
   const search = useDebouncedValue(q, 300);
@@ -28,9 +29,16 @@ export default function CirculationPage() {
     <div className="stack-lg">
       <div className="page-head">
         <h1>Circulation</h1>
-        <p>Every member's loans and fines. Staff cannot change borrowing rules or edit history; corrections are new, recorded entries.</p>
+        <p>Every member's loans and fines. Fines are calculated at Rs 10 per overdue day.</p>
       </div>
       {flash}
+      <button className="btn btn-primary btn-auto" onClick={()=>setWalkIn(true)}>Issue a copy</button>
+      {walkIn && <ActionDialog title="Walk-in issue" confirmLabel="Issue" onCancel={()=>setWalkIn(false)}
+        fields={[{name:'userId',label:'Student ID',required:true},{name:'inventoryId',label:'Inventory ID',required:true}]}
+        onSubmit={async values=>{
+          const result=await api.walkIn(values);
+          setWalkIn(false);setFlash(result.message);reload();
+        }} />}
       <Tabs value={tab} onChange={setTab} tabs={[{ value: 'loans', label: 'Loans' }, { value: 'fines', label: 'Fines' }]} />
       <div className="toolbar">
         <SearchBox value={q} onChange={setQ} placeholder="Search member, title or copy ID" />
@@ -102,7 +110,7 @@ function LoanSheet({ issueId, onClose, onChanged }) {
   const { data, error, loading, reload } = useApi((s) => api.staffIssue(issueId, s), [issueId]);
   const [dialog, setDialog] = useState(null);
   const i = data?.issue;
-  const done = (r) => { setDialog(null); onChanged(r.message); reload(); };
+  const done = (r) => { setDialog(null); onChanged(r.message); if (r.issueId || r.copyStatus) onClose(); else reload(); };
   const reversed = new Set((data?.adjustments ?? []).filter((a) => a.correctsId).map((a) => a.correctsId));
   return (
     <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
@@ -123,19 +131,12 @@ function LoanSheet({ issueId, onClose, onChanged }) {
               </dl>
               <div className="dialog-actions" style={{ justifyContent: 'flex-start' }}>
                 {i.status === 'ACTIVE' && <button type="button" className="btn btn-primary btn-sm btn-auto" onClick={() => setDialog('lost')}>Mark loan lost</button>}
-                {i.fine && <button type="button" className="btn btn-ghost btn-sm btn-auto" onClick={() => setDialog('adjust')}>Adjust fine</button>}
+                {i.status==='ACTIVE' && <button className="btn btn-auto" onClick={async ()=>{
+                  if(!window.confirm('Confirm receipt of '+i.copyCode+'?')) return;
+                  try {done(await api.staffReturn(issueId));} catch(err){window.alert(err.message);}
+                }}>Return copy</button>}
               </div>
-              {data.adjustments.length > 0 && (
-                <div className="sheet-section"><h3>Fine adjustments</h3>
-                  <ul className="mini-list">
-                    {data.adjustments.map((a) => (
-                      <li key={a.id}><span>{formatRupees(a.amount)} · {a.reason}<div className="cell-sub">{a.byName} · {formatDateTime(a.createdAt, data.timezone)}{a.correctsId ? ' · correction' : ''}</div></span>
-                        {!a.correctsId && !reversed.has(a.id) && <button type="button" className="btn btn-ghost btn-sm btn-auto" onClick={() => setDialog({ reverse: a })}>Reverse</button>}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
+              
               <div className="sheet-section"><h3>Loan history</h3>
                 <ul className="timeline">
                   {data.events.map((e) => (
@@ -152,15 +153,8 @@ function LoanSheet({ issueId, onClose, onChanged }) {
           <ActionDialog title="Mark this loan lost?" intro="The copy becomes LOST and the fine is finalised through today (₹ per overdue day, none if not overdue). This cannot be undone." confirmLabel="Mark lost" onCancel={() => setDialog(null)}
             fields={[{ name: 'reason', label: 'Reason', type: 'textarea', required: true }]} onSubmit={async (v) => done(await api.markLoanLost(issueId, v))} />
         )}
-        {dialog === 'adjust' && (
-          <ActionDialog title="Adjust fine" intro="Use a negative amount to reduce the fine, positive to increase it. The original fine is never edited." confirmLabel="Record adjustment" onCancel={() => setDialog(null)}
-            fields={[{ name: 'amountDelta', label: 'Amount (₹, negative reduces)', type: 'number', step: '0.01', required: true }, { name: 'reason', label: 'Reason', type: 'textarea', required: true }]}
-            onSubmit={async (v) => done(await api.adjustFine(i.fine.id, { amountDelta: Number(v.amountDelta), reason: v.reason }))} />
-        )}
-        {dialog?.reverse && (
-          <ActionDialog title="Reverse adjustment" intro={`Records a new correction entry cancelling ${formatRupees(dialog.reverse.amount)}.`} confirmLabel="Reverse" onCancel={() => setDialog(null)}
-            fields={[{ name: 'reason', label: 'Reason', type: 'textarea', required: true }]} onSubmit={async (v) => done(await api.reverseAdjustment(i.fine.id, dialog.reverse.id, v))} />
-        )}
+        
+        
       </div>
     </div>
   );

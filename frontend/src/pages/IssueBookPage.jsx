@@ -167,7 +167,7 @@ export default function IssueBookPage() {
       {blocker && (
         <Banner kind={failure ? 'error' : 'warning'}>
           {blocker.message}
-          {blocker.code === 'NO_COPY_AVAILABLE' && ' Reservations are not available yet, so please check back later.'}
+          {blocker.code === 'NO_COPY_AVAILABLE' && ' Reserve this title on the book details page.'}
           {blocker.code === 'OVERDUE_BLOCKED' && (
             <>
               {' '}

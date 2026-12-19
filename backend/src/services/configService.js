@@ -1,25 +1,8 @@
-import { query } from '../db/pool.js';
-import { HttpError } from '../utils/httpError.js';
-
-/** Reads the business-rule settings stored in system_config (limits, rates, timezone). */
+export const settings = Object.freeze({
+  max_active_issues:5,loan_period_days:14,renewal_period_days:14,max_renewals_per_issue:1,
+  fine_per_day_inr:10,library_timezone:'Asia/Kolkata',session_inactivity_minutes:30
+});
 export async function getCirculationConfig() {
-  const { rows } = await query(
-    `SELECT key, value FROM system_config
-      WHERE key IN ('max_active_issues', 'fine_per_day_inr', 'loan_period_days', 'renewal_period_days', 'library_timezone')`
-  );
-  const config = Object.fromEntries(rows.map((row) => [row.key, row.value]));
-
-  const timezone = config.library_timezone;
-  if (typeof timezone !== 'string' || timezone === '') {
-    throw new HttpError(503, 'The library timezone is not configured yet. Run "npm run migrate" and try again.', {
-      code: 'TIMEZONE_NOT_CONFIGURED',
-    });
-  }
-  return {
-    maxActiveIssues: Number(config.max_active_issues ?? 5),
-    finePerDayInr: Number(config.fine_per_day_inr ?? 2),
-    loanPeriodDays: Number(config.loan_period_days ?? 14),
-    renewalPeriodDays: Number(config.renewal_period_days ?? 14),
-    timezone,
-  };
+  return {maxActiveIssues:settings.max_active_issues,loanPeriodDays:settings.loan_period_days,
+    renewalPeriodDays:settings.renewal_period_days,finePerDayInr:settings.fine_per_day_inr,timezone:settings.library_timezone};
 }

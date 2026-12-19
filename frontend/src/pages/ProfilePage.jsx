@@ -1,3 +1,4 @@
+import { ROLE_LABEL } from '../lib/roles.js';
 import { useState } from 'react';
 import { api, describeError } from '../api.js';
 import { useAuth } from '../auth/AuthContext.jsx';
@@ -58,6 +59,7 @@ function DetailsCard() {
   return (
     <section className="card">
       <h2>Your details</h2>
+      <p className="muted">Account role <strong>{ROLE_LABEL[user.role]}</strong></p>
       <form onSubmit={onSubmit} noValidate>
         <Banner kind="success">{saved}</Banner>
         <Banner kind="error">{formError && Object.keys(errors).length === 0 ? formError : ''}</Banner>

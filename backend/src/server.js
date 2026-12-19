@@ -26,8 +26,14 @@ async function start() {
     console.log(`LibTrack API listening on http://localhost:${env.port}`);
   });
 
+  const expireHolds = () => query('SELECT "LibTrack".expire_reservations()')
+    .catch(err => console.error('Hold expiry failed',err.code));
+  expireHolds();
+  const timer = setInterval(expireHolds, 60 * 60 * 1000);
+  timer.unref();
   const shutdown = (signal) => {
     console.log(`${signal} received, shutting down...`);
+    clearInterval(timer);
     server.close(async () => {
       await pool.end();
       process.exit(0);

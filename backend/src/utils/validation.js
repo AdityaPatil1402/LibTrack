@@ -35,7 +35,7 @@ const emailField = z
   .string({ error: 'Email is required.' })
   .trim()
   .toLowerCase()
-  .max(254, 'Email is too long.')
+  .max(100, 'Email is too long.')
   .pipe(z.email('Enter a valid email address.'));
 
 const phoneField = z
@@ -59,7 +59,7 @@ export const signupSchema = z
   });
 
 export const loginSchema = z.object({
-  identifier: z.string({ error: 'Enter your username or email.' }).trim().min(1, 'Enter your username or email.').max(254),
+  identifier: z.string({ error: 'Enter your username or email.' }).trim().min(1, 'Enter your username or email.').max(100),
   password: z.string({ error: 'Enter your password.' }).min(1, 'Enter your password.').max(1024),
 });
 

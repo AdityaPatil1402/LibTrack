@@ -12,17 +12,13 @@ const bookFields = (genres, creating) => [
   { name: 'isbn', label: creating ? 'ISBN (leave blank for a demo identifier)' : 'ISBN', maxLength: 30 },
   { name: 'description', label: 'Description', type: 'textarea', required: true, maxLength: 4000 },
   { name: 'publicationYear', label: 'Publication year', type: 'number' },
-  { name: 'pageCount', label: 'Pages', type: 'number' },
-  { name: 'language', label: 'Language', maxLength: 40 },
   { name: 'publisher', label: 'Publisher', maxLength: 120 },
   { name: 'edition', label: 'Edition', maxLength: 60 },
-  { name: 'coverUrl', label: 'Cover image URL (http/https; blank = placeholder cover)', maxLength: 500 },
-  { name: 'isCurated', label: 'Curated pick', type: 'select', options: [{ value: 'false', label: 'No' }, { value: 'true', label: 'Yes: eligible for curated recommendations' }] },
 ];
 function toBody(v, creating) {
-  const body = { title: v.title, authorName: v.authorName, genreId: Number(v.genreId), description: v.description, language: v.language || 'English',
-    publicationYear: v.publicationYear === '' ? null : Number(v.publicationYear), pageCount: v.pageCount === '' ? null : Number(v.pageCount),
-    publisher: v.publisher, edition: v.edition, coverUrl: v.coverUrl, isCurated: v.isCurated === 'true' };
+  const body = { title: v.title, authorName: v.authorName, genreId: String(v.genreId), description: v.description,
+    publicationYear: v.publicationYear === '' ? null : Number(v.publicationYear),
+    publisher: v.publisher, edition: v.edition };
   if (v.isbn) body.isbn = v.isbn;
   if (creating && !v.isbn) delete body.isbn;
   return body;
@@ -49,20 +45,18 @@ export default function CataloguePage() {
 
   return (
     <div className="stack-lg">
-      <div className="page-head"><h1>Catalogue</h1><p>Titles, genres and authors. Physical copies are added by librarians from Inventory. Archived titles vanish from search and cannot be issued.</p></div>
+      <div className="page-head"><h1>Catalogue</h1><p>Titles, genres and authors. Physical copies are added by librarians from Inventory.</p></div>
       {flash}
       <Tabs value={tab} onChange={setTab} tabs={[{ value: 'titles', label: 'Titles' }, { value: 'genres', label: 'Genres' }, { value: 'authors', label: 'Authors' }]} />
       <div className="toolbar">
         {tab !== 'genres' && <SearchBox value={q} onChange={setQ} placeholder={tab === 'titles' ? 'Search title, author, ISBN' : 'Search authors'} />}
         {tab === 'titles' && (
           <>
-            <select value={state} onChange={(e) => setState(e.target.value)} aria-label="Filter"><option value="">Active and archived</option><option value="active">Active only</option><option value="archived">Archived only</option></select>
             <span className="grow" />
             <button type="button" className="btn btn-primary btn-sm btn-auto" disabled={!genreList.length} onClick={() => setDialog({ kind: 'create' })}>New title</button>
           </>
         )}
         {tab === 'genres' && <button type="button" className="btn btn-primary btn-sm btn-auto" onClick={() => setDialog({ kind: 'genre' })}>New genre</button>}
-        {tab === 'authors' && <><span className="grow" /><button type="button" className="btn btn-primary btn-sm btn-auto" onClick={() => setDialog({ kind: 'author' })}>New author</button></>}
       </div>
 
       {tab === 'titles' && (
@@ -70,17 +64,15 @@ export default function CataloguePage() {
           {books.data && (
             <>
               <div className="table-wrap"><table className="data-table">
-                <thead><tr><th>Title</th><th>Genre</th><th>ISBN</th><th className="num">Copies</th><th>State</th><th /></tr></thead>
+                <thead><tr><th>Title</th><th>Genre</th><th>ISBN</th><th className="num">Copies</th><th /></tr></thead>
                 <tbody>
                   {books.data.books.map((b) => (
                     <tr key={b.id}>
-                      <td><div className="cell-title">{b.title}</div><div className="cell-sub">{b.author} · prefix {b.prefix}</div></td>
+                      <td><div className="cell-title">{b.title}</div><div className="cell-sub">{b.author} · ID {b.id}</div></td>
                       <td>{b.genre}</td><td className="mono">{b.isbn}{b.isbnIsDemo && <div className="cell-sub">demo ID</div>}</td>
                       <td className="num">{b.copies}</td>
-                      <td>{b.isArchived ? <span className="badge badge-muted">Archived</span> : <span className="badge badge-good">Active</span>}{b.activeLoans > 0 && <div className="cell-sub">{b.activeLoans} on loan</div>}</td>
                       <td className="actions">
                         <button type="button" className="btn btn-ghost btn-sm btn-auto" onClick={() => setDialog({ kind: 'edit', book: b })}>Edit</button>
-                        <button type="button" className="btn btn-ghost btn-sm btn-auto" onClick={() => setDialog({ kind: 'archive', book: b })}>{b.isArchived ? 'Restore' : 'Archive'}</button>
                       </td>
                     </tr>
                   ))}
@@ -111,19 +103,14 @@ export default function CataloguePage() {
 
       {dialog?.kind === 'create' && (
         <ActionDialog title="New title" intro="Adds the title only. A librarian then adds physical copies from Inventory." confirmLabel="Create title" onCancel={() => setDialog(null)}
-          initial={{ language: 'English', isCurated: 'false' }} fields={bookFields(genreList, true)} onSubmit={async (v) => done(await api.createBook(toBody(v, true)))} />
+          initial={{  }} fields={bookFields(genreList, true)} onSubmit={async (v) => done(await api.createBook(toBody(v, true)))} />
       )}
       {dialog?.kind === 'edit' && (
-        <ActionDialog title={`Edit “${dialog.book.title}”`} intro="The copy-ID prefix cannot be changed." confirmLabel="Save changes" onCancel={() => setDialog(null)}
-          initial={{ ...dialog.book, authorName: dialog.book.author, genreId: dialog.book.genreId, publicationYear: dialog.book.publicationYear ?? '', pageCount: dialog.book.pageCount ?? '', publisher: dialog.book.publisher ?? '', edition: dialog.book.edition ?? '', coverUrl: dialog.book.coverUrl ?? '', isCurated: String(dialog.book.isCurated) }}
+        <ActionDialog title={`Edit “${dialog.book.title}”`} intro="Copies keep their existing IDs." confirmLabel="Save changes" onCancel={() => setDialog(null)}
+          initial={{ ...dialog.book, authorName: dialog.book.author, genreId: dialog.book.genreId, publicationYear: dialog.book.publicationYear ?? '', publisher: dialog.book.publisher ?? '', edition: dialog.book.edition ?? '' }}
           fields={bookFields(genreList, false)} onSubmit={async (v) => done(await api.updateBook(dialog.book.id, toBody(v, false)))} />
       )}
-      {dialog?.kind === 'archive' && (
-        <ActionDialog title={dialog.book.isArchived ? 'Restore this title?' : 'Archive this title?'}
-          intro={dialog.book.isArchived ? 'It will appear in search again.' : `It disappears from search and cannot be issued. ${dialog.book.activeLoans} current loan(s) can still be returned.`}
-          confirmLabel={dialog.book.isArchived ? 'Restore' : 'Archive'} onCancel={() => setDialog(null)}
-          fields={[{ name: 'reason', label: 'Reason', type: 'textarea', required: true }]} onSubmit={async (v) => done(await api.archiveBook(dialog.book.id, { archived: !dialog.book.isArchived, reason: v.reason }))} />
-      )}
+      
       {(dialog?.kind === 'genre' || dialog?.kind === 'author') && (
         <ActionDialog title={`${dialog.item ? 'Rename' : 'New'} ${dialog.kind}`} confirmLabel="Save" onCancel={() => setDialog(null)} initial={{ name: dialog.item?.name ?? '' }}
           fields={[{ name: 'name', label: 'Name', required: true, maxLength: dialog.kind === 'genre' ? 60 : 120 }]}

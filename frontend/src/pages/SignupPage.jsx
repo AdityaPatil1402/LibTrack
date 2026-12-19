@@ -25,6 +25,7 @@ export default function SignupPage() {
     // Quick checks so obvious mistakes are caught instantly. The server repeats and enforces every rule.
     const nextErrors = {};
     if (!values.fullName.trim()) nextErrors.fullName = 'Full name is required.';
+
     if (!values.username.trim()) nextErrors.username = 'Username is required.';
     if (!values.email.trim()) nextErrors.email = 'Email is required.';
     if (!values.phone.trim()) nextErrors.phone = 'Phone number is required.';
@@ -61,15 +62,10 @@ export default function SignupPage() {
 
         <Field label="Full name" name="fullName" value={values.fullName} onChange={set('fullName')} error={errors.fullName} autoComplete="name" autoFocus />
         <div className="field-row">
-          <Field
-            label="Username"
-            name="username"
-            value={values.username}
-            onChange={set('username')}
-            error={errors.username}
-            hint="This cannot be changed later."
-            autoComplete="username"
-          />
+
+          <Field label="Username" name="username" value={values.username}
+            onChange={set('username')} error={errors.username} autoComplete="username"
+            hint="3 to 30 letters, digits, dots or underscores." />
           <Field label="Phone number" name="phone" type="tel" inputMode="tel" value={values.phone} onChange={set('phone')} error={errors.phone} autoComplete="tel" />
         </div>
         <Field label="Email" name="email" type="email" value={values.email} onChange={set('email')} error={errors.email} autoComplete="email" />

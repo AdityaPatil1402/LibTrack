@@ -20,7 +20,15 @@ function dueText(item) {
 
 const issuedOn = (iso) => new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
 
-function LoanCard({ item }) {
+function LoanCard({ item, reload }) {
+  async function submit(action) {
+    if (action === 'return' && !window.confirm('Confirm you have handed this copy back to the library.')) return;
+    try {
+      const result = await api.loanAction(item.issueId,action);
+      window.alert(result.message);
+      reload();
+    } catch (err) { window.alert(err.message); }
+  }
   const status = STATUS[item.status];
   return (
     <article className={`loan-card${item.status === 'OVERDUE' ? ' is-overdue' : ''}`}>
@@ -56,6 +64,8 @@ function LoanCard({ item }) {
           </div>
         </dl>
 
+        <button className="btn btn-auto" disabled={!item.renewal.allowed} onClick={() => submit('renew')}>Renew</button>
+        <button className="btn btn-auto" onClick={() => submit('return')}>Return</button>
         {item.accruedFine > 0 && (
           <p className="loan-fine">
             Fine so far: <strong>{formatRupees(item.accruedFine)}</strong>
@@ -137,7 +147,7 @@ export default function MyBooksPage() {
             ) : (
               <div className="loan-list">
                 {data.active.map((item) => (
-                  <LoanCard key={item.issueId} item={item} />
+                  <LoanCard reload={reload} key={item.issueId} item={item} />
                 ))}
               </div>
             )}

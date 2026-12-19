@@ -81,11 +81,14 @@ export default function BookDetailsPage() {
             >
               ISSUE
             </button>
+            <button className="btn btn-auto" disabled={book.isArchived} onClick={async () => {
+              try { await api.reserve(book.id); navigate('/reservations'); }
+              catch (err) { window.alert(err.message); }
+            }}>Reserve</button>
           </div>
           {!availability.isAvailable && !book.isArchived && (
             <p className="muted small">
-              Every copy is currently out or unavailable. Reservations open in a later phase of LibTrack, so there is nothing to
-              reserve yet.
+              Every copy is currently out or unavailable. Reserve this title to join the queue.
             </p>
           )}
 
@@ -93,9 +96,7 @@ export default function BookDetailsPage() {
             <div><dt>ISBN</dt><dd>{book.isbn}</dd></div>
             <div><dt>Publisher</dt><dd>{dash(book.publisher)}</dd></div>
             <div><dt>Publication year</dt><dd>{dash(book.publicationYear)}</dd></div>
-            <div><dt>Language</dt><dd>{dash(book.language)}</dd></div>
             <div><dt>Edition</dt><dd>{dash(book.edition)}</dd></div>
-            <div><dt>Pages</dt><dd>{dash(book.pageCount)}</dd></div>
           </dl>
 
           <section className="panel">
