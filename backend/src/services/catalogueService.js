@@ -75,17 +75,3 @@ export async function getBookDetails(bookId) {
       isAvailable: r.available_copies > 0, byStatus, waitingReservations: waiting.rows[0].n } };
 }
 
-export async function getRecommendations(userId) {
-  const { rows } = await query(`SELECT ${fields},
-    (SELECT count(*)::int FROM "LibTrack".libtrack_transaction t
-      JOIN "LibTrack".inventory i USING(inventory_id)
-      WHERE i.book_id = b.book_id AND t.transaction_type = 'Issue') AS issues
-    FROM "LibTrack".book b ORDER BY EXISTS (
-      SELECT 1 FROM "LibTrack".book_category bc JOIN "LibTrack".user_interest ui USING(category_id)
-      WHERE ui.user_id=$1 AND bc.book_id=b.book_id) DESC,issues DESC,b.title,b.book_id LIMIT 20`,[userId]);
-  const sections = [
-    { key: 'popular', label: 'Recommended for you', items: rows.slice(0, 5).map(card) },
-    { key: 'more', label: 'More to explore', items: rows.slice(5).map(card) }
-  ].filter(s => s.items.length);
-  return { total: rows.length, sections };
-}

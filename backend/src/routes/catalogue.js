@@ -3,7 +3,8 @@ import { z } from 'zod';
 import { HttpError } from '../utils/httpError.js';
 import { parseOrThrow } from '../utils/validation.js';
 import { authenticate, requirePermission } from '../middleware/auth.js';
-import { getBookDetails, getFilterOptions, getRecommendations, searchBooks } from '../services/catalogueService.js';
+import { RecommendationEngine } from '../recommendation/RecommendationEngine.js';
+import { getBookDetails, getFilterOptions, searchBooks } from '../services/catalogueService.js';
 
 const id = z.string().trim().min(1).max(10);
 
@@ -32,8 +33,9 @@ export function createCatalogueRouter() {
     res.json(await getFilterOptions());
   });
 
-  router.get('/recommendations', async (_req, res) => {
-    res.json(await getRecommendations(_req.user.id));
+  router.get('/recommendations', async (req, res) => {
+    const response = await RecommendationEngine.execute({ userId: req.user.id });
+    res.json(response);
   });
 
   router.get('/books/:id', async (req, res) => {

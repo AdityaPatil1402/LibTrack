@@ -8,7 +8,7 @@ import { ActionDialog, DataState, Pager, SearchBox, Tabs, useFlash } from '../..
 const bookFields = (genres, creating) => [
   { name: 'title', label: 'Title', required: true, maxLength: 200 },
   { name: 'authorName', label: 'Author (an existing name is matched automatically)', required: true, maxLength: 120 },
-  { name: 'genreId', label: 'Genre', type: 'select', options: genres.map((g) => ({ value: g.id, label: g.name })) },
+  { name: 'genreIds', label: 'Categories', type: 'checkbox-group', required: true, hint: 'Select one or more categories.', options: genres.map((g) => ({ value: g.id, label: g.name })) },
   { name: 'isbn', label: creating ? 'ISBN (leave blank for a demo identifier)' : 'ISBN', maxLength: 30 },
   { name: 'description', label: 'Description', type: 'textarea', required: true, maxLength: 4000 },
   { name: 'publicationYear', label: 'Publication year', type: 'number' },
@@ -16,7 +16,7 @@ const bookFields = (genres, creating) => [
   { name: 'edition', label: 'Edition', maxLength: 60 },
 ];
 function toBody(v, creating) {
-  const body = { title: v.title, authorName: v.authorName, genreId: String(v.genreId), description: v.description,
+  const body = { title: v.title, authorName: v.authorName, genreIds: v.genreIds, description: v.description,
     publicationYear: v.publicationYear === '' ? null : Number(v.publicationYear),
     publisher: v.publisher, edition: v.edition };
   if (v.isbn) body.isbn = v.isbn;
@@ -107,7 +107,7 @@ export default function CataloguePage() {
       )}
       {dialog?.kind === 'edit' && (
         <ActionDialog title={`Edit “${dialog.book.title}”`} intro="Copies keep their existing IDs." confirmLabel="Save changes" onCancel={() => setDialog(null)}
-          initial={{ ...dialog.book, authorName: dialog.book.author, genreId: dialog.book.genreId, publicationYear: dialog.book.publicationYear ?? '', publisher: dialog.book.publisher ?? '', edition: dialog.book.edition ?? '' }}
+          initial={{ ...dialog.book, authorName: dialog.book.author, genreIds: dialog.book.genreIds ?? (dialog.book.genreId ? [dialog.book.genreId] : []), publicationYear: dialog.book.publicationYear ?? '', publisher: dialog.book.publisher ?? '', edition: dialog.book.edition ?? '' }}
           fields={bookFields(genreList, false)} onSubmit={async (v) => done(await api.updateBook(dialog.book.id, toBody(v, false)))} />
       )}
       

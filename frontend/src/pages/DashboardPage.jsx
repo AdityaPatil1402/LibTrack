@@ -12,14 +12,18 @@ import { Banner } from '../components/ui.jsx';
 
 async function loadRecommendedBooks(signal) {
   const recommendations = await api.recommendations(signal);
-  const books = recommendations.sections.flatMap((section) => section.items).slice(0, 10);
-  const booksWithDescriptions = await Promise.all(
-    books.map(async (book) => {
+  const recommended = recommendations.sections.find((section) => section.key === 'recommended');
+  const recommendedBooks = await Promise.all(
+    (recommended?.items ?? []).map(async (book) => {
       const { book: details } = await api.book(book.id, signal);
       return { ...book, description: details.description };
     })
   );
-  return { books: booksWithDescriptions, sections: recommendations.sections };
+  return {
+    recommendedBooks,
+    sections: recommendations.sections.filter((section) => section.key !== 'recommended'),
+    hasInterests: recommendations.hasInterests,
+  };
 }
 
 function SummaryCard({ icon: CardIcon, label, value, note, tone }) {
@@ -111,11 +115,11 @@ function Recommendations({ onOpen }) {
     return (
       <>
         <section>
-          <h2 className="section-title">Recommended for you</h2>
-          <p className="muted">Loading recommendations…</p>
+          <h2 className="section-title">Newly added</h2>
+          <BookGridSkeleton count={5} />
         </section>
         <section>
-          <h2 className="section-title">More recommendations</h2>
+          <h2 className="section-title">More to explore</h2>
           <BookGridSkeleton count={5} />
         </section>
       </>
@@ -131,73 +135,80 @@ function Recommendations({ onOpen }) {
       </Banner>
     );
   }
-  if (data.books.length === 0) {
-    return (
-      <section className="empty-state">
-        <h2>No books in the catalogue yet</h2>
-        <p className="muted">Recommendations appear here once titles have been added.</p>
-      </section>
-    );
-  }
-
   return (
     <section>
-      <div className="recommendations-heading">
-        <h2 className="section-title">Recommended for you</h2>
-        <p className="muted small">Top 10 books · Recommendation scores will be added soon</p>
-      </div>
-      <table className="recommendation-table">
-        <thead>
-          <tr>
-            <th scope="col" className="recommendation-rank-heading" aria-label="Rank" />
-            <th scope="col">Book and description</th>
-            <th scope="col" className="recommendation-score-heading">Score</th>
-          </tr>
-        </thead>
-        <tbody>
-          {data.books.map((book, index) => (
-            <tr className={openingBookId === book.id ? 'is-opening' : undefined} key={book.id}>
-              <td className="recommendation-rank-cell">
-                <span className="recommendation-rank" aria-label={`Rank ${index + 1}`}>
-                  {String(index + 1).padStart(2, '0')}
-                </span>
-              </td>
-              <td className="recommendation-book-cell">
-                <Link
-                  className="recommendation-book-link"
-                  to={`/books/${book.id}`}
-                  onClick={(event) => openBook(event, book.id)}
-                >
-                  <span className="recommendation-book-title">
-                  <span>{book.title}</span>
-                  <span className="recommendation-book-author">: {book.author}</span>
-                  </span>
-                  <span className="recommendation-book-description">{book.description}</span>
-                </Link>
-              </td>
-              <td className="recommendation-score">
-                {typeof book.score === 'number' ? (
-                  <span className="recommendation-score-badge">{book.score}</span>
-                ) : (
-                  <span className="recommendation-score-pending" aria-label="Score not calculated">—</span>
-                )}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      {data.sections
-        .filter((section) => section.key !== 'featured' && section.key !== 'popular')
-        .map((section) => (
-          <section className="recommendation-more-section" key={section.key}>
-            <h2 className="section-title">{section.label}</h2>
+      {data.hasInterests ? (
+        <section className="recommendation-personalized-section">
+          <div className="recommendations-heading">
+            <h2 className="section-title">Recommended for you</h2>
+            <p className="muted small">Based on your favorite interests</p>
+          </div>
+          {data.recommendedBooks.length > 0 ? (
+            <table className="recommendation-table">
+              <thead>
+                <tr>
+                  <th scope="col" className="recommendation-rank-heading" aria-label="Rank" />
+                  <th scope="col">Book and description</th>
+                  <th scope="col" className="recommendation-score-heading">Score</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.recommendedBooks.map((book, index) => (
+                  <tr className={openingBookId === book.id ? 'is-opening' : undefined} key={book.id}>
+                    <td className="recommendation-rank-cell">
+                      <span className="recommendation-rank" aria-label={`Rank ${index + 1}`}>
+                        {String(index + 1).padStart(2, '0')}
+                      </span>
+                    </td>
+                    <td className="recommendation-book-cell">
+                      <Link
+                        className="recommendation-book-link"
+                        to={`/books/${book.id}`}
+                        onClick={(event) => openBook(event, book.id)}
+                      >
+                        <span className="recommendation-book-title">
+                          <span>{book.title}</span>
+                          <span className="recommendation-book-author">: {book.author}</span>
+                        </span>
+                        <span className="recommendation-book-description">{book.description}</span>
+                      </Link>
+                    </td>
+                    <td className="recommendation-score">
+                      {typeof book.score === 'number' ? (
+                        <span className="recommendation-score-badge">{book.score}</span>
+                      ) : (
+                        <span className="recommendation-score-pending" aria-label="Score not calculated">—</span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          ) : (
+            <p className="muted">No books match your selected interests yet.</p>
+          )}
+        </section>
+      ) : (
+        <section className="empty-state">
+          <h2>Choose your favorite interests</h2>
+          <p className="muted">Add favorite categories to your profile to see personalized recommendations.</p>
+          <Link className="btn btn-primary" to="/profile">Add favorite interests</Link>
+        </section>
+      )}
+      {data.sections.map((section) => (
+        <section className="recommendation-more-section" key={section.key}>
+          <h2 className="section-title">{section.label}</h2>
+          {section.items.length > 0 ? (
             <div className="book-grid">
               {section.items.map((book) => (
                 <BookCard key={book.id} book={book} onOpen={onOpen} />
               ))}
             </div>
-          </section>
-        ))}
+          ) : (
+            <p className="muted">No books in the catalogue yet.</p>
+          )}
+        </section>
+      ))}
     </section>
   );
 }

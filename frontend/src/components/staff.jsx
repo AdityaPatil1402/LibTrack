@@ -77,14 +77,18 @@ export const SearchBox = ({ value, onChange, placeholder }) => (
  * fields: [{ name, label, type: 'text'|'textarea'|'number'|'date'|'select', options?, hint?, required? }]
  */
 export function ActionDialog({ title, intro, confirmLabel, fields = [], initial = {}, onSubmit, onCancel, children }) {
-  const [values, setValues] = useState(() => Object.fromEntries(fields.map((f) => [f.name, initial[f.name] ?? (f.type === 'select' ? f.options?.[0]?.value ?? '' : '')])));
+  const [values, setValues] = useState(() => Object.fromEntries(fields.map((f) => [f.name, initial[f.name] ?? (f.type === 'select' ? f.options?.[0]?.value ?? '' : f.type === 'checkbox-group' ? [] : '')])));
   const [busy, setBusy] = useState(false);
   const [errors, setErrors] = useState({});
   const [formError, setFormError] = useState('');
 
   async function submit() {
     const missing = {};
-    for (const f of fields) if (f.required && !String(values[f.name]).trim()) missing[f.name] = `${f.label} is required.`;
+    for (const f of fields) {
+      const value = values[f.name];
+      const isMissing = Array.isArray(value) ? value.length === 0 : !String(value ?? '').trim();
+      if (f.required && isMissing) missing[f.name] = `${f.label} is required.`;
+    }
     setErrors(missing);
     setFormError('');
     if (Object.keys(missing).length) return;
@@ -110,10 +114,35 @@ export function ActionDialog({ title, intro, confirmLabel, fields = [], initial 
             onChange: (e) => setValues((v) => ({ ...v, [f.name]: f.type === 'checkbox' ? e.target.checked : e.target.value })) };
           return (
             <div key={f.name} className={`field${errors[f.name] ? ' has-error' : ''}`}>
-              <label htmlFor={id}>{f.label}</label>
-              {f.type === 'textarea' ? <textarea rows={3} maxLength={f.maxLength ?? 500} {...common} />
+              {f.type === 'checkbox-group' ? (
+                <fieldset className="dialog-checkbox-group" disabled={busy}>
+                  <legend id={id}>{f.label}</legend>
+                  <div className="dialog-checkbox-options">
+                    {f.options.map((option) => (
+                      <label className="dialog-checkbox-option" key={option.value}>
+                        <input
+                          type="checkbox"
+                          checked={(values[f.name] ?? []).includes(option.value)}
+                          onChange={(event) => setValues((current) => ({
+                            ...current,
+                            [f.name]: event.target.checked
+                              ? [...current[f.name], option.value]
+                              : current[f.name].filter((value) => value !== option.value),
+                          }))}
+                        />
+                        <span>{option.label}</span>
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
+              ) : (
+                <>
+                  <label htmlFor={id}>{f.label}</label>
+                  {f.type === 'textarea' ? <textarea rows={3} maxLength={f.maxLength ?? 500} {...common} />
                 : f.type === 'select' ? <select {...common}>{f.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select>
                 : <input type={f.type ?? 'text'} step={f.step} maxLength={f.maxLength} {...common} />}
+                </>
+              )}
               {errors[f.name] ? <p className="field-msg error">{errors[f.name]}</p> : f.hint ? <p className="field-msg">{f.hint}</p> : null}
             </div>
           );

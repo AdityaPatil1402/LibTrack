@@ -12,6 +12,8 @@ import { getReports } from '../services/staffDashboardService.js';
 
 const id = (label) => z.string().trim().min(1).max(10);
 const genreId = (label = 'genre') => z.string().trim().min(1).max(10, `Choose a ${label}.`);
+const genreIds = z.array(genreId('category')).min(1, 'Choose at least one category.').max(50)
+  .refine((values) => new Set(values).size === values.length, 'Remove duplicate categories.');
 const q = z.string().trim().max(100).optional().transform((v) => v || undefined);
 const reason = z.string({ error: 'A reason is required.' }).trim().min(3, 'Give a reason (at least 3 characters).').max(500, 'The reason is too long.');
 const text = (label, max) => z.string({ error: `${label} is required.` }).trim().min(1, `${label} is required.`).max(max, `${label} must be at most ${max} characters.`);
@@ -19,7 +21,8 @@ const optText = (max) => z.string().trim().max(max).transform((v) => v || null).
 const boolQuery = z.enum(['true', 'false']).optional().transform((v) => (v === undefined ? undefined : v === 'true'));
 const bookFields = {
   title: text('Title', 200),
-  genreId: genreId(),
+  genreId: genreId().optional(),
+  genreIds: genreIds.optional(),
   isbn: z.string().trim().min(5, 'ISBN is too short.').max(20, 'ISBN is too long.').regex(/^[0-9A-Za-z-]+$/, 'ISBN may contain letters, digits and hyphens only.'),
   description: text('Description', 4000),
   publicationYear: z.coerce.number().int().min(1000).max(2100).nullable().optional().or(z.literal('').transform(() => null)),
@@ -54,6 +57,7 @@ export function createAdminRouter() {
   router.post('/catalogue/books', requirePermission('catalogue:write'), async (req, res) => {
     const schema = z.object({ ...bookFields, ...authorRef, isbn: bookFields.isbn.optional(), prefix: z.string().trim().toUpperCase().regex(/^[A-Z0-9]{3,8}$/, 'Prefix must be 3-8 letters or digits.').optional(),
        })
+      .refine((data) => Boolean(data.genreId || data.genreIds?.length), { message: 'Choose at least one category.', path: ['genreIds'] })
       .refine(hasAuthor, { message: 'Choose or enter an author.', path: ['authorName'] });
     const book = await createBook(parseOrThrow(schema, req.body), req.user, req.ip);
     res.status(201).json({ ...book, message: 'Title created. Add physical copies from Inventory.' });

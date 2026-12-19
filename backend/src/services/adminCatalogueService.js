@@ -5,10 +5,12 @@ import { pageInfo, escapeLike } from '../utils/paging.js';
 const fields = `b.book_id AS id,b.title,b.author,b.isbn,b.description,b.publisher_name AS publisher,
  b.published_year AS publication_year,b.edition,
  (SELECT min(category_id) FROM "LibTrack".book_category WHERE book_id=b.book_id) AS genre_id,
- (SELECT min(c.category_name) FROM "LibTrack".book_category bc JOIN "LibTrack".category c USING(category_id)
+ (SELECT array_agg(category_id ORDER BY category_id) FROM "LibTrack".book_category WHERE book_id=b.book_id) AS genre_ids,
+ (SELECT string_agg(c.category_name, ', ' ORDER BY c.category_name)
+   FROM "LibTrack".book_category bc JOIN "LibTrack".category c USING(category_id)
    WHERE bc.book_id=b.book_id) AS genre,
  (SELECT count(*)::int FROM "LibTrack".inventory WHERE book_id=b.book_id) AS copies`;
-const map = r => ({id:r.id,title:r.title,author:r.author,authorId:r.author,genre:r.genre,genreId:r.genre_id,
+const map = r => ({id:r.id,title:r.title,author:r.author,authorId:r.author,genre:r.genre,genreId:r.genre_id,genreIds:r.genre_ids ?? [],
  isbn:r.isbn,description:r.description,publisher:r.publisher,publicationYear:r.publication_year,
  edition:r.edition,copies:r.copies});
 export async function listAdminBooks({state,q,genreId,page=1,pageSize=12}) {
@@ -25,26 +27,28 @@ export async function getAdminBook(id) {
  return map(rows[0]);
 }
 export async function createBook(d) {
+ const selectedGenreIds = d.genreIds ?? (d.genreId ? [d.genreId] : []);
  return withTransaction(async db=>{
   const {rows:[b]}=await db.query(`INSERT INTO "LibTrack".book(title,author,isbn,description,publisher_name,published_year,edition)
    VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING book_id`,
    [d.title,d.authorName ?? d.authorId,d.isbn ?? null,d.description ?? null,d.publisher ?? null,d.publicationYear ?? null,d.edition ?? null]);
-  await db.query('INSERT INTO "LibTrack".book_category(book_id,category_id) VALUES($1,$2)',[b.book_id,d.genreId]);
+  await db.query(`INSERT INTO "LibTrack".book_category(book_id,category_id)
+   SELECT $1, selected.category_id FROM unnest($2::varchar[]) AS selected(category_id)`,[b.book_id,selectedGenreIds]);
   return {id:b.book_id};
  });
 }
 export async function updateBook(id,d) {
+ const selectedGenreIds = d.genreIds ?? (d.genreId ? [d.genreId] : undefined);
  return withTransaction(async db=>{
   const {rowCount}=await db.query(`UPDATE "LibTrack".book SET title=coalesce($2,title),
    author=coalesce($3,author), isbn=coalesce($4,isbn), description=coalesce($5,description),
    publisher_name=coalesce($6,publisher_name),published_year=coalesce($7,published_year),edition=coalesce($8,edition)
    WHERE book_id=$1`,[id,d.title,d.authorName ?? d.authorId,d.isbn,d.description,d.publisher,d.publicationYear,d.edition]);
   if(!rowCount) throw new HttpError(404,'Title not found.');
-  if(d.genreId) {
-    await db.query(`DELETE FROM "LibTrack".book_category WHERE book_id=$1
-      AND category_id=(SELECT min(category_id) FROM "LibTrack".book_category WHERE book_id=$1)
-      AND NOT EXISTS(SELECT 1 FROM "LibTrack".book_category WHERE book_id=$1 AND category_id=$2)`,[id,d.genreId]);
-    await db.query('INSERT INTO "LibTrack".book_category VALUES($1,$2) ON CONFLICT DO NOTHING',[id,d.genreId]);
+  if(selectedGenreIds !== undefined) {
+    await db.query('DELETE FROM "LibTrack".book_category WHERE book_id=$1',[id]);
+    await db.query(`INSERT INTO "LibTrack".book_category(book_id,category_id)
+      SELECT $1, selected.category_id FROM unnest($2::varchar[]) AS selected(category_id)`,[id,selectedGenreIds]);
   }
   return {id,changed:Object.keys(d)};
  });
