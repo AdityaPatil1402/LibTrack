@@ -36,3 +36,15 @@ Use LibTrack-main as the service root. Build with npm ci --prefix frontend && np
 
 Set NODE_ENV=production, CLIENT_ORIGIN to the exact HTTPS site origin without a trailing slash, a new random JWT_SECRET of at least 32 characters, and DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_PASSWORD and DB_SSL=true on the server. Supply DB_CA_CERT with the trusted CA PEM for the Supabase pooler if the default trust store fails. Production rejects unverified certificates. Set TRUST_PROXY_HOPS=1 only behind exactly one trusted reverse proxy. Rotate exposed database credentials, restrict the app database role and reset imported passwords before public launch.
 
+
+
+## E1 – LOCK Engine
+
+The E1 LOCK engine manages access to individual inventory copies during transactions.
+
+- **FIFO Locking:** Maintains a first-in, first-out waiting queue for each inventory copy.
+- **Resource Ordering:** Acquires multiple inventory locks in ascending Inventory_ID order.
+- **Inventory Validation:** Checks inventory IDs and rejects invalid or duplicate IDs.
+- **Safe Lock Release:** Releases locks after E3 confirms the transaction outcome.
+- **Deadlock Prevention:** Uses resource ordering to prevent circular lock dependencies.
+
